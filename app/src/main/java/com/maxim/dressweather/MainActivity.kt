@@ -1,6 +1,32 @@
 package com.maxim.dressweather
 
 import android.Manifest
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.contentDescription
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.coroutineScope
+import kotlin.math.abs
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -28,7 +54,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -104,9 +129,9 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun GlassButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+private fun GlassButton(text: String, onClick: () -> Unit, enabled: Boolean = true, frosted: Boolean = true) {
     Box(
-        Modifier.fillMaxWidth().height(52.dp).frostedGlass(CircleShape, 1.4f).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().height(52.dp).then(if (frosted) Modifier.frostedGlass(CircleShape, 1.4f) else Modifier.liquidGlass(CircleShape, 1.4f)).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = if (enabled) White else Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -148,7 +173,8 @@ private fun DressWeatherApp() {
     var ageGroup by remember { mutableStateOf("Не выбрано") }
     var coldSensitivity by remember { mutableStateOf("Обычно") }
     var selectedIndex by remember { mutableIntStateOf(0) }
-    var showPlanner by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var openSheet by remember { mutableStateOf<String?>(null) }
     var plannedActivities by remember { mutableStateOf(listOf<String>()) }
     var weather by remember { mutableStateOf<WeatherData?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -195,6 +221,35 @@ private fun DressWeatherApp() {
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Ink, surface = Color(0xFF18223C))) {
         val hazeState = remember { HazeState() }
         CompositionLocalProvider(LocalHaze provides hazeState) {
+        openSheet?.let { sheet ->
+            ModalBottomSheet(
+                onDismissRequest = { openSheet = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+                containerColor = Color(0xFF1B2746)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    SectionTitle(sheet)
+                    if (sheet == "Профиль комфорта") {
+                        Text("Возраст и привычная чувствительность к холоду уточняют рекомендации.", color = Muted, fontSize = 13.sp)
+                        ChoiceGroup("Возраст", listOf("До 12", "13–17", "18–64", "65+"), ageGroup) { ageGroup = it }
+                        ChoiceGroup("Как обычно переносишь холод?", listOf("Мёрзну", "Обычно", "Не мёрзну"), coldSensitivity) { coldSensitivity = it }
+                    } else {
+                        Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 13.sp)
+                        GlassButton(text = "Добавить занятие", frosted = false, onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" })
+                        plannedActivities.forEachIndexed { index, item ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(item, color = White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index } }) { Text("Убрать", color = Muted) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().hazeSource(hazeState).sky())
             Column(
@@ -202,7 +257,30 @@ private fun DressWeatherApp() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Одежда по погоде", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Box(Modifier.fillMaxWidth().height(44.dp)) {
+                        Text("Одежда по погоде", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Center))
+                        Box(Modifier.align(Alignment.CenterEnd)) {
+                            Box(
+                                Modifier.size(44.dp).frostedGlass(CircleShape, 1.4f)
+                                    .clickable(onClickLabel = "Открыть меню", role = Role.Button) { menuOpen = true }
+                                    .semantics { contentDescription = "Меню" },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(Modifier.size(20.dp, 4.dp)) {
+                                    listOf(2.dp, 10.dp, 18.dp).forEach { drawCircle(White, 2.dp.toPx(), Offset(it.toPx(), size.height / 2f)) }
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = menuOpen, onDismissRequest = { menuOpen = false },
+                                shape = RoundedCornerShape(20.dp), containerColor = Color(0xF2222F52),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+                            ) {
+                                listOf("Профиль комфорта", "План дня").forEach { item ->
+                                    DropdownMenuItem(text = { Text(item, color = White) }, onClick = { menuOpen = false; openSheet = item })
+                                }
+                            }
+                        }
+                    }
                     Text(weather?.place ?: "Местоположение не определено", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
                     Text(weather?.icon ?: "🌤️", fontSize = 48.sp, modifier = Modifier.padding(top = 16.dp))
                     if (weather == null) {
@@ -227,13 +305,6 @@ private fun DressWeatherApp() {
                             if (granted) loadWeather() else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                         }
                     )
-                }
-
-                GlassCard {
-                    SectionTitle("Профиль комфорта")
-                    Text("Возраст и привычная чувствительность к холоду уточняют рекомендации.", color = Muted, fontSize = 11.sp)
-                    ChoiceGroup("Возраст", listOf("До 12", "13–17", "18–64", "65+"), ageGroup) { ageGroup = it }
-                    ChoiceGroup("Как обычно переносишь холод?", listOf("Мёрзну", "Обычно", "Не мёрзну"), coldSensitivity) { coldSensitivity = it }
                 }
 
                 GlassCard {
@@ -298,22 +369,6 @@ private fun DressWeatherApp() {
                 }
 
                 OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity)
-                GlassCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle("План дня")
-                        TextButton(onClick = { showPlanner = !showPlanner }) { Text(if (showPlanner) "Скрыть" else "Открыть", color = Accent) }
-                    }
-                    if (showPlanner) {
-                        Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 12.sp)
-                        GlassButton(text = "Добавить занятие", onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" })
-                        plannedActivities.forEachIndexed { index, item ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(item, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index } }) { Text("Убрать", color = Muted) }
-                            }
-                        }
-                    }
-                }
                 Text("Прогноз Open-Meteo · рекомендации ориентируются на выбранное время и весь период выхода.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -381,30 +436,188 @@ private fun TemperatureInfo(modifier: Modifier, label: String, value: String, ti
     }
 }
 
-// Переключатель в стиле iOS: общая дорожка и стеклянный «ползунок» на выбранном
+// Переключатель со стеклянной «каплей»: её можно взять и тащить, при подъёме она работает как линза
 @Composable
 private fun ChoiceGroup(title: String, values: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = Muted, fontSize = 13.sp)
-        val perRow = if (values.size > 4) 3 else values.size
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.18f)).padding(4.dp)) {
-            values.chunked(perRow).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { value ->
-                        val active = value == selected
-                        Box(
-                            Modifier.weight(1f).height(40.dp)
-                                .then(if (active) Modifier.liquidGlass(CircleShape, 2.2f) else Modifier.clip(CircleShape))
-                                .selectable(selected = active, role = Role.RadioButton) { onSelect(value) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(value, color = if (active) White else Muted, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                        }
-                    }
-                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+    val perRow = if (values.size > 4) 3 else values.size
+    val rows = (values.size + perRow - 1) / perRow
+    val index = values.indexOf(selected)
+    fun cellOf(i: Int) = Offset((i % perRow).toFloat(), (i / perRow).toFloat())
+
+    val position = remember { Animatable(cellOf(index.coerceAtLeast(0)), Offset.VectorConverter) }
+    val lift = remember { Animatable(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(index >= 0) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val currentIndex by rememberUpdatedState(index)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val lens = remember { if (Build.VERSION.SDK_INT >= 33) LiquidLens() else null }
+
+    LaunchedEffect(index, dragging) {
+        if (dragging) {
+            lift.animateTo(1f, spring(0.6f, 500f))
+        } else if (index >= 0) {
+            val target = cellOf(index)
+            if (!shown) { position.snapTo(target); shown = true }
+            if (position.value != target) {
+                coroutineScope {
+                    launch { lift.animateTo(1f, spring(stiffness = 900f)) }
+                    position.animateTo(target, spring(0.72f, 380f))
                 }
             }
+            lift.animateTo(0f, spring(0.6f, 400f))
         }
+    }
+
+    val hover by remember(perRow) {
+        derivedStateOf { position.value.y.roundToInt() * perRow + position.value.x.roundToInt() }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Muted, fontSize = 13.sp)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp * rows + 8.dp)) {
+            val cellWidth = (maxWidth - 8.dp) / perRow
+
+            // Дорожка и подписи: именно этот слой преломляется под каплей
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    if (Build.VERSION.SDK_INT >= 33 && lens != null) {
+                        val cw = cellWidth.toPx()
+                        val ch = 44.dp.toPx()
+                        val grow = 1f + 0.18f * lift.value
+                        renderEffect = if (shown && lift.value > 0.01f) lens.effect(
+                            center = Offset(4.dp.toPx() + cw * (position.value.x + 0.5f), 4.dp.toPx() + ch * (position.value.y + 0.5f)),
+                            halfWidth = cw * grow / 2f,
+                            halfHeight = ch * grow / 2f,
+                            strength = lift.value.coerceIn(0f, 1f)
+                        ) else null
+                    }
+                }.background(Color.Black.copy(alpha = 0.18f), RoundedCornerShape(26.dp)).padding(4.dp)
+            ) {
+                values.forEachIndexed { i, value ->
+                    val active = shown && i == hover
+                    Box(
+                        Modifier.offset(x = cellWidth * (i % perRow), y = 44.dp * (i / perRow)).size(cellWidth, 44.dp)
+                            .semantics {
+                                role = Role.RadioButton
+                                this.selected = i == index
+                                onClick { currentOnSelect(value); true }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(value, color = if (active) White else Muted, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    }
+                }
+            }
+
+            // Капля: в покое матовая, в руке прозрачная, крупнее и с тенью
+            if (shown) {
+                Box(
+                    Modifier.offset { IntOffset((4.dp.toPx() + cellWidth.toPx() * position.value.x).roundToInt(), (4.dp.toPx() + 44.dp.toPx() * position.value.y).roundToInt()) }
+                        .size(cellWidth, 44.dp)
+                        .graphicsLayer {
+                            val stretch = (abs(position.velocity.x) * 0.025f).coerceAtMost(0.2f)
+                            scaleX = 1f + 0.18f * lift.value + stretch
+                            scaleY = 1f + 0.18f * lift.value - stretch * 0.5f
+                            shadowElevation = 14.dp.toPx() * lift.value.coerceAtLeast(0f)
+                            shape = CircleShape
+                            ambientShadowColor = Color.Black.copy(alpha = 0.4f)
+                        }
+                        .drawBehind {
+                            val rest = 1f - lift.value.coerceIn(0f, 1f)
+                            drawRoundRect(Color.White.copy(alpha = 0.03f + 0.18f * rest), cornerRadius = CornerRadius(size.height / 2f))
+                        }
+                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.45f))), CircleShape)
+                )
+            }
+
+            // Жесты: тап выбирает, а за каплю можно схватиться и тащить
+            Box(
+                Modifier.fillMaxSize().pointerInput(values, cellWidth) {
+                    val pad = 4.dp.toPx()
+                    val cw = cellWidth.toPx()
+                    val ch = 44.dp.toPx()
+                    fun indexAt(p: Offset): Int {
+                        val column = ((p.x - pad) / cw).toInt().coerceIn(0, perRow - 1)
+                        val row = ((p.y - pad) / ch).toInt().coerceIn(0, rows - 1)
+                        return (row * perRow + column).coerceAtMost(values.lastIndex)
+                    }
+                    fun follow(p: Offset) {
+                        val target = Offset(
+                            ((p.x - pad) / cw - 0.5f).coerceIn(0f, perRow - 1f),
+                            ((p.y - pad) / ch - 0.5f).coerceIn(0f, rows - 1f)
+                        )
+                        scope.launch { position.snapTo(target) }
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        if (currentIndex >= 0 && indexAt(down.position) == currentIndex) {
+                            down.consume()
+                            dragging = true
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            var last = down.position
+                            var lastCell = currentIndex
+                            var finished = false
+                            try {
+                                finished = drag(down.id) { change ->
+                                    change.consume()
+                                    last = change.position
+                                    follow(last)
+                                    val cell = indexAt(last)
+                                    if (cell != lastCell) {
+                                        lastCell = cell
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            } finally {
+                                if (finished) currentOnSelect(values[indexAt(last)])
+                                dragging = false
+                            }
+                        } else {
+                            waitForUpOrCancellation()?.let { up ->
+                                up.consume()
+                                currentOnSelect(values[indexAt(up.position)])
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+// Шейдер линзы (Android 13+): увеличивает и изгибает картинку у краёв капли, с лёгкой радужной каймой
+@RequiresApi(33)
+private class LiquidLens {
+    private val shader = RuntimeShader("""
+        uniform shader content;
+        uniform float2 center;
+        uniform float2 halfSize;
+        uniform float strength;
+
+        half4 main(float2 p) {
+            float2 d = p - center;
+            float r = halfSize.y;
+            float2 q = float2(max(abs(d.x) - (halfSize.x - r), 0.0) * sign(d.x), d.y);
+            float len = length(q);
+            if (len >= r) return content.eval(p);
+            float edge = pow(len / r, 4.0);
+            float2 n = q / max(len, 0.001);
+            float2 base = center + d * (1.0 - 0.14 * strength);
+            float2 bend = n * edge * r * 0.45 * strength;
+            half4 color = content.eval(base - bend);
+            color.r = content.eval(base - bend * 1.18).r;
+            color.b = content.eval(base - bend * 0.82).b;
+            return color;
+        }
+    """)
+
+    fun effect(center: Offset, halfWidth: Float, halfHeight: Float, strength: Float): androidx.compose.ui.graphics.RenderEffect {
+        shader.setFloatUniform("center", center.x, center.y)
+        shader.setFloatUniform("halfSize", halfWidth, halfHeight)
+        shader.setFloatUniform("strength", strength)
+        return RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
     }
 }
 
