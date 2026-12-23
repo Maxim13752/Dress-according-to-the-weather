@@ -60,9 +60,9 @@ private val GlassBorder = Color(0x38FFFFFF)
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(Color(0x3DFFFFFF), Color(0x12FFFFFF), Color(0x1C8BC5D8))))
-            .border(1.dp, GlassBorder, RoundedCornerShape(26.dp))
-            .padding(17.dp),
+            .background(Color(0xE817293B))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
+            .padding(16.dp),
         content = content
     )
 }
@@ -73,7 +73,10 @@ private fun DressWeatherApp() {
     val scope = rememberCoroutineScope()
     var activity by remember { mutableStateOf("Прогулка") }
     var intensity by remember { mutableStateOf("Умеренная") }
-    var durationText by remember { mutableStateOf("120") }
+    var durationHoursText by remember { mutableStateOf("2") }
+    var durationMinutesText by remember { mutableStateOf("0") }
+    var ageGroup by remember { mutableStateOf("Не выбрано") }
+    var coldSensitivity by remember { mutableStateOf("Обычно") }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var showPlanner by remember { mutableStateOf(false) }
     var plannedActivities by remember { mutableStateOf(listOf<String>()) }
@@ -111,7 +114,8 @@ private fun DressWeatherApp() {
     val points = weather?.hours.orEmpty()
     val safeIndex = selectedIndex.coerceIn(0, (points.size - 1).coerceAtLeast(0))
     val selected = points.getOrNull(safeIndex)
-    val duration = durationText.toIntOrNull()?.coerceIn(15, 1440) ?: 120
+    val duration = ((durationHoursText.toIntOrNull() ?: 0).coerceIn(0, 23) * 60 + (durationMinutesText.toIntOrNull() ?: 0).coerceIn(0, 59)).coerceIn(15, 1440)
+    val durationLabel = if (duration % 60 == 0) "${duration / 60} ч" else if (duration < 60) "$duration мин" else "${duration / 60} ч ${duration % 60} мин"
     val endIndex = if (selected != null) (safeIndex + ((duration + 59) / 60)).coerceAtMost(points.lastIndex) else 0
     val outing = if (selected != null) points.subList(safeIndex, endIndex + 1) else emptyList()
     val coldest = outing.minByOrNull { it.feelsLike }
@@ -123,9 +127,9 @@ private fun DressWeatherApp() {
             Box(Modifier.align(Alignment.TopEnd).offset(x = 75.dp, y = 35.dp).size(190.dp).blur(65.dp).background(Color(0x5577C9E9), CircleShape))
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(17.dp)
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Text("D R E S S   W E A T H E R", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("DRESS WEATHER", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Одежда по погоде", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                 Text("Погода меняется — твой комплект готов заранее.", color = Muted, fontSize = 13.sp)
 
@@ -162,6 +166,13 @@ private fun DressWeatherApp() {
                         enabled = !loading, modifier = Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
                     ) { Text(if (loading) "Загрузка…" else "⌖  Обновить погоду", fontWeight = FontWeight.Bold) }
+                }
+
+                GlassCard {
+                    Text("Профиль комфорта", color = White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Возраст и привычная чувствительность к холоду уточняют рекомендации.", color = Muted, fontSize = 11.sp)
+                    ChoiceGroup("Возраст", listOf("До 12", "13–17", "18–64", "65+"), ageGroup) { ageGroup = it }
+                    ChoiceGroup("Как обычно переносишь холод?", listOf("Мёрзну", "Обычно", "Не мёрзну"), coldSensitivity) { coldSensitivity = it }
                 }
 
                 GlassCard {
@@ -202,15 +213,12 @@ private fun DressWeatherApp() {
                 GlassCard {
                     Text("Твои планы", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     ChoiceGroup("Активность", listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых"), activity) { activity = it }
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Сколько времени будешь вне дома?", color = Muted, fontSize = 12.sp)
-                        OutlinedTextField(
-                            value = durationText, onValueChange = { durationText = it.filter(Char::isDigit).take(4) },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            suffix = { Text("мин", color = Muted) }, shape = RoundedCornerShape(15.dp),
-                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Mint, unfocusedBorderColor = GlassBorder)
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Продолжительность выхода", color = Muted, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(value = durationHoursText, onValueChange = { durationHoursText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("ч", color = Muted) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Mint, unfocusedBorderColor = GlassBorder))
+                            OutlinedTextField(value = durationMinutesText, onValueChange = { durationMinutesText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("мин", color = Muted) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Mint, unfocusedBorderColor = GlassBorder))
+                        }
                     }
                     ChoiceGroup("Интенсивность", listOf("Лёгкая", "Умеренная", "Высокая"), intensity) { intensity = it }
                     if (selected != null && coldest != null && warmest != null) {
@@ -221,7 +229,7 @@ private fun DressWeatherApp() {
                     }
                 }
 
-                OutfitRecommendation(activity, intensity, selected, coldest, warmest)
+                OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity)
                 GlassCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("План дня", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -229,7 +237,7 @@ private fun DressWeatherApp() {
                     }
                     if (showPlanner) {
                         Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 12.sp)
-                        Button(onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${duration} мин" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)) { Text("＋ Добавить занятие") }
+                        Button(onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)) { Text("＋ Добавить занятие") }
                         plannedActivities.forEachIndexed { index, item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(item, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
