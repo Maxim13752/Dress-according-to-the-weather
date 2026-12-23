@@ -1,6 +1,7 @@
 package com.maxim.dressweather
 
 import android.Manifest
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -158,7 +159,10 @@ private fun Modifier.sky(): Modifier = drawBehind {
 // Значок погоды из «жидкого стекла», нарисованный кодом
 @Composable
 private fun GlassWeatherIcon(icon: String, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
+    Canvas(modifier) { drawWeatherIcon(icon) }
+}
+
+internal fun DrawScope.drawWeatherIcon(icon: String) {
         val u = size.minDimension / 100f
         fun glass(path: Path, tint: Color) {
             val b = path.getBounds()
@@ -207,11 +211,9 @@ private fun GlassWeatherIcon(icon: String, modifier: Modifier = Modifier) {
             }
             else -> { sun(66f, 34f, 16f); cloud(6f) }
         }
-    }
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 private fun DressWeatherApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -219,8 +221,8 @@ private fun DressWeatherApp() {
     var intensity by remember { mutableStateOf("Умеренная") }
     var durationHoursText by remember { mutableStateOf("2") }
     var durationMinutesText by remember { mutableStateOf("0") }
-    var ageGroup by remember { mutableStateOf("Не выбрано") }
-    var coldSensitivity by remember { mutableStateOf("Обычно") }
+    var ageGroup by remember { mutableStateOf(context.widgetPrefs().getString("age", "Не выбрано")!!) }
+    var coldSensitivity by remember { mutableStateOf(context.widgetPrefs().getString("cold", "Обычно")!!) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var openSheet by remember { mutableStateOf<String?>(null) }
@@ -245,11 +247,18 @@ private fun DressWeatherApp() {
             try {
                 weather = WeatherRepository.load(location)
                 selectedIndex = 0
+                context.widgetPrefs().edit().putString("lat", location.latitude.toString()).putString("lon", location.longitude.toString()).apply()
+                weather?.let { WeatherWidget.show(context, it) }
                 message = ""
             } catch (_: Exception) {
                 message = "Не удалось получить прогноз. Проверь подключение к интернету."
             } finally { loading = false }
         }
+    }
+
+    LaunchedEffect(ageGroup, coldSensitivity) {
+        context.widgetPrefs().edit().putString("age", ageGroup).putString("cold", coldSensitivity).apply()
+        WeatherWidget.refreshNow(context)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -673,9 +682,7 @@ private class LiquidLens {
 @Composable
 private fun OutfitRecommendation(activity: String, intensity: String, selected: HourForecast?, coldest: HourForecast?, warmest: HourForecast?, ageGroup: String, coldSensitivity: String) {
     val rawTemp = coldest?.feelsLike ?: selected?.feelsLike ?: 12.0
-    val ageCaution = if (ageGroup == "До 12" || ageGroup == "65+") 2.0 else 0.0
-    val sensitivity = when (coldSensitivity) { "Мёрзну" -> 3.0; "Не мёрзну" -> -1.5; else -> 0.0 }
-    val temp = rawTemp - ageCaution - sensitivity
+    val temp = adjustedTemp(rawTemp, ageGroup, coldSensitivity)
     val wind = coldest?.windKmh ?: selected?.windKmh ?: 0.0
     val rain = coldest?.precipitationChance ?: selected?.precipitationChance ?: 0
     val sport = activity == "Бег" || activity == "Велосипед"
@@ -772,4 +779,11 @@ private fun RecommendationLine(title: String, detail: String) {
         Text(title, color = Muted, fontSize = 12.sp)
         Text(detail, color = White, fontSize = 16.sp, lineHeight = 21.sp)
     }
+}
+
+// Поправка температуры на профиль комфорта (общая для приложения и виджета)
+internal fun adjustedTemp(raw: Double, ageGroup: String, coldSensitivity: String): Double {
+    val ageCaution = if (ageGroup == "До 12" || ageGroup == "65+") 2.0 else 0.0
+    val sensitivity = when (coldSensitivity) { "Мёрзну" -> 3.0; "Не мёрзну" -> -1.5; else -> 0.0 }
+    return raw - ageCaution - sensitivity
 }
