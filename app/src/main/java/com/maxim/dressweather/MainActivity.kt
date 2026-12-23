@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -229,6 +233,7 @@ private fun RecommendationCard(activity: String, duration: String, intensity: St
             }
             Text("Для активности «$activity»", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text("$duration · $intensity · $startTime", color = Muted, fontSize = 12.sp)
+            OutfitPreview(isSport, activity == "Велосипед")
             ClothingLayer("01", "Базовый слой", baseLayer, "Альтернатива: влагоотводящая футболка или спортивный лонгслив")
             ClothingLayer("02", "Утепление", middleLayer, "Альтернатива: тонкий флис или второй лёгкий слой")
             ClothingLayer("03", "Внешний слой", outerLayer, "При дожде замени на лёгкую водонепроницаемую куртку")
@@ -254,5 +259,62 @@ private fun ClothingLayer(number: String, title: String, description: String, al
             Text(description, color = White, fontSize = 12.sp, lineHeight = 17.sp)
             Text(alternative, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
+    }
+}
+
+@Composable
+private fun OutfitPreview(isSport: Boolean, cycling: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text("ТВОЙ КОМПЛЕКТ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutfitItem("Верх", if (cycling) "Куртка" else if (isSport) "Лонгслив" else "Свитшот", 0)
+            OutfitItem("Низ", if (isSport) "Спорт. брюки" else "Брюки", 1)
+            OutfitItem("Обувь", if (cycling) "Кроссовки" else "Закрытая", 2)
+        }
+    }
+}
+
+@Composable
+private fun OutfitItem(label: String, name: String, type: Int) {
+    Column(
+        modifier = Modifier.weight(1f).background(Color(0xFF22364A), RoundedCornerShape(17.dp)).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(92.dp)) {
+            val w = size.width
+            val h = size.height
+            val garment = when (type) {
+                0 -> Color(0xFF78B8B0)
+                1 -> Color(0xFF526B91)
+                else -> Color(0xFFB8C5D3)
+            }
+            if (type == 0) {
+                val p = Path().apply {
+                    moveTo(w * .32f, h * .12f); lineTo(w * .18f, h * .2f)
+                    lineTo(w * .08f, h * .52f); lineTo(w * .2f, h * .58f)
+                    lineTo(w * .28f, h * .39f); lineTo(w * .28f, h * .88f)
+                    lineTo(w * .72f, h * .88f); lineTo(w * .72f, h * .39f)
+                    lineTo(w * .8f, h * .58f); lineTo(w * .92f, h * .52f)
+                    lineTo(w * .82f, h * .2f); lineTo(w * .68f, h * .12f)
+                    quadraticTo(w * .5f, h * .25f, w * .32f, h * .12f); close()
+                }
+                drawPath(p, garment)
+                drawLine(Color.White.copy(alpha = .55f), Offset(w*.5f,h*.24f), Offset(w*.5f,h*.85f), 2.dp.toPx())
+            } else if (type == 1) {
+                val p = Path().apply {
+                    moveTo(w*.25f,h*.12f); lineTo(w*.75f,h*.12f); lineTo(w*.7f,h*.88f)
+                    lineTo(w*.55f,h*.88f); lineTo(w*.5f,h*.42f); lineTo(w*.45f,h*.88f)
+                    lineTo(w*.3f,h*.88f); close()
+                }
+                drawPath(p, garment)
+                drawLine(Color.White.copy(alpha=.35f),Offset(w*.5f,h*.2f),Offset(w*.5f,h*.4f),2.dp.toPx())
+            } else {
+                drawRoundRect(garment, Offset(w*.12f,h*.48f), Size(w*.76f,h*.27f), androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()))
+                drawRoundRect(Color(0xFF8293A7), Offset(w*.18f,h*.67f), Size(w*.64f,h*.12f), androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+            }
+        }
+        Text(label, color = Muted, fontSize = 10.sp)
+        Text(name, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
     }
 }
