@@ -28,7 +28,7 @@ object WeatherRepository {
             "https://api.open-meteo.com/v1/forecast" +
                 "?latitude=${location.latitude}&longitude=${location.longitude}" +
                 "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
-                "&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m" +
+                "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m" +
                 "&forecast_days=2&timezone=auto"
         )
         val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -60,7 +60,7 @@ object WeatherRepository {
             WeatherData(
                 temperature = hourly.getJSONArray("temperature_2m").getDouble(selected),
                 feelsLike = hourly.getJSONArray("apparent_temperature").getDouble(selected),
-                humidity = current.getInt("relative_humidity_2m"),
+                humidity = hourly.getJSONArray("relative_humidity_2m").getInt(selected),
                 windKmh = hourly.getJSONArray("wind_speed_10m").getDouble(selected),
                 precipitationChance = hourly.getJSONArray("precipitation_probability").getInt(selected),
                 description = weatherDescription(code),
