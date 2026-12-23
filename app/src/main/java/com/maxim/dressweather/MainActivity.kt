@@ -1,6 +1,10 @@
 package com.maxim.dressweather
 
 import android.Manifest
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.contentDescription
 import android.graphics.RenderEffect
@@ -83,7 +87,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Ink = Color(0xFF0B1020)
+private val Ink = Color(0xFF101317)
 private val White = Color(0xFFFFFFFF)
 private val Muted = Color(0xB8EBF0FF)
 private val Accent = Color(0xFFA8D8FF)
@@ -107,7 +111,7 @@ private val FrostStyle = HazeStyle(
     tints = listOf(HazeTint(Color.White.copy(alpha = 0.04f))),
     blurRadius = 32.dp,
     noiseFactor = 0.04f,
-    fallbackTint = HazeTint(Color(0xB31B2748))
+    fallbackTint = HazeTint(Color(0xB32A303A))
 )
 
 @Composable
@@ -138,30 +142,74 @@ private fun GlassButton(text: String, onClick: () -> Unit, enabled: Boolean = tr
     }
 }
 
-// Мягкие цветовые пятна под стеклом (работают и на старых Android, в отличие от blur)
+// Спокойный графитовый фон с мягким рассеянным светом, чтобы стеклу было что размывать
 private fun Modifier.sky(): Modifier = drawBehind {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF22406E), Color(0xFF17213F), Ink)))
-    fun glow(color: Color, x: Float, y: Float, r: Float) {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF39424F), Color(0xFF20262F), Ink)))
+    fun light(alpha: Float, x: Float, y: Float, r: Float) {
         val center = Offset(size.width * x, size.height * y)
         val radius = size.width * r
-        drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFC9D6E8).copy(alpha = alpha), Color.Transparent), center, radius), radius, center)
     }
-    glow(Color(0x995AB4F0), 0.95f, 0.08f, 0.85f)
-    glow(Color(0x668B6FE8), 0.0f, 0.42f, 0.90f)
-    glow(Color(0x55F09A78), 1.0f, 0.72f, 0.80f)
-    glow(Color(0x4442C4B4), 0.1f, 0.98f, 0.85f)
-    fun orb(from: Color, to: Color, x: Float, y: Float, r: Float) {
-        val center = Offset(size.width * x, size.height * y)
-        val radius = size.width * r
-        drawCircle(Brush.linearGradient(listOf(from, to), center - Offset(radius, radius), center + Offset(radius, radius)), radius, center)
-    }
-    orb(Color(0xFF8FD6FF), Color(0xFF4A6CF0), 0.90f, 0.17f, 0.20f)
-    orb(Color(0xFFB79BFF), Color(0xFF5B45C9), 0.04f, 0.47f, 0.27f)
-    orb(Color(0xFFFFC08A), Color(0xFFE96A7D), 0.96f, 0.70f, 0.24f)
-    orb(Color(0xFF7CE8D2), Color(0xFF2479A8), 0.14f, 0.91f, 0.19f)
+    light(0.22f, 0.85f, 0.04f, 0.95f)
+    light(0.11f, 0.0f, 0.45f, 0.90f)
+    light(0.09f, 1.0f, 0.80f, 0.85f)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// Значок погоды из «жидкого стекла», нарисованный кодом
+@Composable
+private fun GlassWeatherIcon(icon: String, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val u = size.minDimension / 100f
+        fun glass(path: Path, tint: Color) {
+            val b = path.getBounds()
+            drawPath(path, Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.28f)), b.topLeft, b.bottomRight))
+            drawPath(path, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.1f), Color.White.copy(alpha = 0.6f)), b.topLeft, b.bottomRight), style = Stroke(1.3f * u))
+        }
+        fun oval(x: Float, y: Float, r: Float) = Path().apply { addOval(Rect(Offset(x * u, y * u), r * u)) }
+        fun sun(x: Float, y: Float, r: Float) {
+            val center = Offset(x * u, y * u)
+            drawCircle(Brush.radialGradient(listOf(Sun.copy(alpha = 0.45f), Color.Transparent), center, r * 1.8f * u), r * 1.8f * u, center)
+            glass(oval(x, y, r), Sun)
+            drawOval(Color.White.copy(alpha = 0.55f), Offset((x - r * 0.62f) * u, (y - r * 0.72f) * u), Size(r * 0.7f * u, r * 0.38f * u))
+        }
+        fun cloud(dy: Float) {
+            var path = Path().apply { addRoundRect(RoundRect(14f * u, (48f + dy) * u, 86f * u, (76f + dy) * u, CornerRadius(14f * u))) }
+            path = Path.combine(PathOperation.Union, path, oval(38f, 50f + dy, 17f))
+            path = Path.combine(PathOperation.Union, path, oval(59f, 46f + dy, 21f))
+            glass(path, Color(0xFFDCE6F5))
+        }
+        fun drop(x: Float, y: Float) = glass(Path().apply {
+            moveTo((x + 2f) * u, y * u)
+            cubicTo((x + 2f) * u, (y + 6f) * u, (x + 6f) * u, (y + 14f) * u, (x - 1f) * u, (y + 15f) * u)
+            cubicTo((x - 7f) * u, (y + 14f) * u, (x - 3f) * u, (y + 7f) * u, (x + 2f) * u, y * u)
+            close()
+        }, Color(0xFF8CC8FF))
+
+        when (icon) {
+            "☀️" -> sun(50f, 50f, 27f)
+            "🌤️" -> { sun(64f, 34f, 21f); cloud(6f) }
+            "☁️" -> cloud(0f)
+            "🌫️" -> {
+                cloud(-14f)
+                listOf(68f, 80f).forEachIndexed { i, y ->
+                    glass(Path().apply { addRoundRect(RoundRect((16f + i * 10f) * u, y * u, (74f + i * 10f) * u, (y + 7f) * u, CornerRadius(4f * u))) }, Color(0xFFDCE6F5))
+                }
+            }
+            "🌧️" -> { cloud(-12f); drop(34f, 69f); drop(52f, 76f); drop(70f, 69f) }
+            "❄️" -> { cloud(-12f); listOf(Offset(32f, 74f), Offset(50f, 85f), Offset(68f, 74f)).forEach { glass(oval(it.x, it.y, 5f), Color.White) } }
+            "⛈️" -> {
+                cloud(-12f)
+                glass(Path().apply {
+                    moveTo(52f * u, 60f * u); lineTo(39f * u, 80f * u); lineTo(49f * u, 80f * u)
+                    lineTo(44f * u, 97f * u); lineTo(64f * u, 73f * u); lineTo(53f * u, 73f * u)
+                    lineTo(59f * u, 60f * u); close()
+                }, Sun)
+            }
+            else -> { sun(66f, 34f, 16f); cloud(6f) }
+        }
+    }
+}
+
 @Composable
 private fun DressWeatherApp() {
     val context = LocalContext.current
@@ -218,7 +266,7 @@ private fun DressWeatherApp() {
     val warmest = outing.maxByOrNull { it.feelsLike }
     val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Ink, surface = Color(0xFF18223C))) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Ink, surface = Color(0xFF232830))) {
         val hazeState = remember { HazeState() }
         CompositionLocalProvider(LocalHaze provides hazeState) {
         openSheet?.let { sheet ->
@@ -226,7 +274,7 @@ private fun DressWeatherApp() {
                 onDismissRequest = { openSheet = null },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
-                containerColor = Color(0xFF1B2746)
+                containerColor = Color(0xFF252B34)
             ) {
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
@@ -272,7 +320,7 @@ private fun DressWeatherApp() {
                             }
                             DropdownMenu(
                                 expanded = menuOpen, onDismissRequest = { menuOpen = false },
-                                shape = RoundedCornerShape(20.dp), containerColor = Color(0xF2222F52),
+                                shape = RoundedCornerShape(20.dp), containerColor = Color(0xF22C323C),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                             ) {
                                 listOf("Профиль комфорта", "План дня").forEach { item ->
@@ -282,7 +330,7 @@ private fun DressWeatherApp() {
                         }
                     }
                     Text(weather?.place ?: "Местоположение не определено", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
-                    Text(weather?.icon ?: "🌤️", fontSize = 48.sp, modifier = Modifier.padding(top = 16.dp))
+                    GlassWeatherIcon(weather?.icon ?: "🌤️", Modifier.padding(top = 12.dp).size(132.dp))
                     if (weather == null) {
                         Text(if (loading) "Загружаем прогноз…" else message, color = White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 16.dp))
                     } else {
@@ -339,7 +387,7 @@ private fun DressWeatherApp() {
                             }
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("☀  ${selected.time.format(timeFormat)}", color = Sun, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("${selected.time.format(timeFormat)}", color = Sun, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text("Влажность ${selected.humidity}%  ·  ветер ${selected.windKmh.roundToInt()} км/ч", color = Muted, fontSize = 10.sp)
                         }
                         Text("Цвет линии: синий — холоднее, красный — теплее.", color = Muted, fontSize = 10.sp)
