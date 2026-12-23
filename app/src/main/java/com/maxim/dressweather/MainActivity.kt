@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,18 +44,16 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            DressWeatherTheme {
-                DressWeatherApp()
-            }
-        }
+        setContent { DressWeatherTheme { DressWeatherApp() } }
     }
 }
 
-private val Ink = Color(0xFF101827)
-private val Panel = Color(0xFF1B293B)
-private val Muted = Color(0xFF9EADBF)
-private val Accent = Color(0xFF9BD8CB)
+private val Ink = Color(0xFF0B1220)
+private val Panel = Color(0xFF172438)
+private val PanelLight = Color(0xFF20334A)
+private val Muted = Color(0xFFA8B6C8)
+private val Accent = Color(0xFF9CE4D2)
+private val White = Color(0xFFF5F8FC)
 
 @Composable
 private fun DressWeatherTheme(content: @Composable () -> Unit) {
@@ -63,8 +63,8 @@ private fun DressWeatherTheme(content: @Composable () -> Unit) {
             background = Ink,
             surface = Panel,
             onPrimary = Ink,
-            onBackground = Color(0xFFF4F7FA),
-            onSurface = Color(0xFFF4F7FA)
+            onBackground = White,
+            onSurface = White
         ),
         content = content
     )
@@ -72,115 +72,61 @@ private fun DressWeatherTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun DressWeatherApp() {
-    var selectedActivity by remember { mutableStateOf("Прогулка") }
-    val activities = listOf("Прогулка", "Бег", "Велосипед", "Учёба")
+    var activity by remember { mutableStateOf("Бег") }
+    var duration by remember { mutableStateOf("60 мин") }
+    var intensity by remember { mutableStateOf("Умеренная") }
+    var startTime by remember { mutableStateOf("Через час") }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Ink
-    ) {
-        Column(
+    val activities = listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых")
+    val durations = listOf("15 мин", "30 мин", "60 мин", "90 мин", "2 часа")
+    val intensities = listOf("Лёгкая", "Умеренная", "Высокая")
+    val startTimes = listOf("Сейчас", "Через час", "Вечером")
+
+    Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
+        Box(
             modifier = Modifier
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF20364A), Ink, Color(0xFF111C2B))
-                    )
-                )
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF1D3850), Ink, Color(0xFF101A2A))))
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Column {
-                    Text(
-                        text = "DRESS WEATHER",
-                        color = Accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
-                    )
-                    Text(
-                        text = "Что надеть сегодня?",
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(Color.White.copy(alpha = 0.09f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("⌖", fontSize = 25.sp, color = Accent)
-                }
-            }
-
-            WeatherCard()
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Чем планируешь заниматься?", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    activities.chunked(2).forEach { rowActivities ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowActivities.forEach { activity ->
-                                val isSelected = selectedActivity == activity
-                                Button(
-                                    onClick = { selectedActivity = activity },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isSelected) Accent else Color.White.copy(alpha = 0.08f),
-                                        contentColor = if (isSelected) Ink else Color.White
-                                    )
-                                ) {
-                                    Text(activity, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            if (rowActivities.size == 1) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("DRESS WEATHER", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("Одежда по погоде", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = White)
+                        Text("Комфорт начинается с правильного слоя", color = Muted, fontSize = 12.sp)
+                    }
+                    Box(Modifier.size(46.dp).background(Color.White.copy(alpha = 0.08f), CircleShape).border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
+                        Text("☼", fontSize = 27.sp, color = Accent)
                     }
                 }
-            }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.92f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("Рекомендация для тебя", color = Accent, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "Для активности «$selectedActivity»",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Здесь появится подбор одежды с учётом ощущаемой температуры, ветра, влажности и осадков.",
-                        color = Muted,
-                        lineHeight = 21.sp
-                    )
-                    Text(
-                        text = "Следующий шаг — подключить реальные погодные данные и алгоритм слоёв одежды.",
-                        color = Muted,
-                        fontSize = 12.sp
-                    )
+                WeatherCard()
+
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    SectionTitle("Твои планы", "Подберём одежду под то, чем ты займёшься")
+                    Text("Активность", color = Muted, fontSize = 12.sp)
+                    ChoiceGrid(activities, activity) { activity = it }
+                    Text("Продолжительность", color = Muted, fontSize = 12.sp)
+                    ChoiceRow(durations, duration) { duration = it }
+                    Text("Интенсивность", color = Muted, fontSize = 12.sp)
+                    ChoiceRow(intensities, intensity) { intensity = it }
+                    Text("Когда выходишь?", color = Muted, fontSize = 12.sp)
+                    ChoiceRow(startTimes, startTime) { startTime = it }
                 }
-            }
 
-            Text(
-                text = "Пока демонстрационный экран · погодные данные ещё не подключены",
-                color = Muted,
-                fontSize = 11.sp
-            )
+                RecommendationCard(activity, duration, intensity, startTime)
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Как мы подбираем одежду", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text("Учитываем не только температуру, но и ветер, влажность, осадки, длительность и интенсивность активности. Для спорта важны отвод влаги и защита от ветра, для прогулки — тепло и комфорт.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+
+                Text("Демонстрационный прогноз · подключение реальной погоды — следующий этап", color = Muted.copy(alpha = 0.75f), fontSize = 10.sp, lineHeight = 14.sp)
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 }
@@ -190,34 +136,24 @@ private fun WeatherCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF31475B).copy(alpha = 0.88f))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF2A435A).copy(alpha = 0.88f))
     ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column {
-                    Text("ТВОЁ МЕСТОПОЛОЖЕНИЕ", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
-                    Text("Определим автоматически", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("ПОГОДА СЕЙЧАС", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Местоположение пока не задано", color = Muted, fontSize = 12.sp)
                 }
-                Text("☁️", fontSize = 34.sp)
+                Text("☁️", fontSize = 32.sp)
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("+8°", fontSize = 62.sp, fontWeight = FontWeight.Light, lineHeight = 64.sp)
-                Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Text("Облачно", fontWeight = FontWeight.SemiBold)
+                Text("+8°", fontSize = 64.sp, fontWeight = FontWeight.Light, lineHeight = 66.sp)
+                Column(Modifier.padding(bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Облачно", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     Text("Ощущается как +5°", color = Muted, fontSize = 12.sp)
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 WeatherMetric("Влажность", "72%")
                 WeatherMetric("Ветер", "14 км/ч")
                 WeatherMetric("Осадки", "20%")
@@ -231,5 +167,92 @@ private fun WeatherMetric(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Muted, fontSize = 11.sp)
         Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun ChoiceGrid(items: List<String>, selected: String, onSelect: (String) -> Unit) {
+    items.chunked(3).forEach { group ->
+        ChoiceRow(group, selected, onSelect)
+    }
+}
+
+@Composable
+private fun ChoiceRow(items: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+        items.forEach { item ->
+            val active = item == selected
+            Button(
+                onClick = { onSelect(item) },
+                modifier = Modifier.weight(1f).height(42.dp),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (active) Accent else Color.White.copy(alpha = 0.075f),
+                    contentColor = if (active) Ink else White
+                )
+            ) {
+                Text(item, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+        repeat((3 - items.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun RecommendationCard(activity: String, duration: String, intensity: String, startTime: String) {
+    val isSport = activity == "Бег" || activity == "Велосипед"
+    val baseLayer = if (isSport) "Термолонгслив или синтетическая спортивная футболка" else "Футболка или тонкий лонгслив"
+    val middleLayer = if (isSport && intensity == "Высокая") "При высокой интенсивности утепляющий слой обычно не нужен" else "Лёгкая флиска или тонкая толстовка"
+    val outerLayer = if (activity == "Велосипед") "Ветрозащитная куртка с хорошей вентиляцией" else "Лёгкая ветровка или демисезонная куртка"
+    val note = if (isSport) "Во время движения тело вырабатывает больше тепла. Не надевай слишком много слоёв; выбирай материалы, которые отводят влагу, и защищайся от ветра." else "Для спокойной активности важнее сохранить тепло. Если долго стоишь на улице, добавь утепляющий слой."
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f))
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("ПОДБОР ОБРАЗА", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Box(Modifier.background(Accent.copy(alpha = 0.13f), CircleShape).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    Text("Черновая рекомендация", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Text("Для активности «$activity»", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("$duration · $intensity · $startTime", color = Muted, fontSize = 12.sp)
+            ClothingLayer("01", "Базовый слой", baseLayer, "Альтернатива: влагоотводящая футболка или спортивный лонгслив")
+            ClothingLayer("02", "Утепление", middleLayer, "Альтернатива: тонкий флис или второй лёгкий слой")
+            ClothingLayer("03", "Внешний слой", outerLayer, "При дожде замени на лёгкую водонепроницаемую куртку")
+            ClothingLayer("04", "Низ и аксессуары", if (isSport) "Спортивные брюки или тайтсы; тонкие перчатки по ощущениям" else "Брюки, закрытая обувь; при ветре пригодится шарф", "Для дождя выбирай обувь с нескользящей подошвой")
+            Box(Modifier.fillMaxWidth().background(PanelLight, RoundedCornerShape(16.dp)).padding(13.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Почему так?", color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(note, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClothingLayer(number: String, title: String, description: String, alternative: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(30.dp).background(Accent.copy(alpha = 0.13f), CircleShape), contentAlignment = Alignment.Center) {
+            Text(number, color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text(description, color = White, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(alternative, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
     }
 }
