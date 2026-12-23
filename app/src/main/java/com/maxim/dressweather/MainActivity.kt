@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +50,10 @@ private fun DressWeatherApp() {
     var activity by remember { mutableStateOf("Прогулка") }
     var duration by remember { mutableStateOf("60 мин") }
     var intensity by remember { mutableStateOf("Умеренная") }
-    var startTime by remember { mutableStateOf("Сейчас") }
+    var timeOffset by remember { mutableIntStateOf(0) }
+    var durationText by remember { mutableStateOf("120") }
+    var showPlanner by remember { mutableStateOf(false) }
+    var plannedActivities by remember { mutableStateOf(listOf<String>()) }
     var weather by remember { mutableStateOf<WeatherData?>(null) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Разреши геолокацию и загрузи актуальный прогноз.") }
@@ -72,7 +77,7 @@ private fun DressWeatherApp() {
         }
         loading = true
         message = ""
-        val offset = when (startTime) { "Через час" -> 1; "Вечером" -> 6; else -> 0 }
+        val offset = timeOffset
         scope.launch {
             try {
                 weather = WeatherRepository.load(location, offset)
@@ -145,14 +150,43 @@ private fun DressWeatherApp() {
 
                 Text("Твои планы", color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 ChoiceGroup("Активность", listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых"), activity) { activity = it }
-                ChoiceGroup("Продолжительность", listOf("15 мин", "30 мин", "60 мин", "90 мин", "2 часа"), duration) { duration = it }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Продолжительность выхода", color = Muted, fontSize = 12.sp)
+                    OutlinedTextField(value = durationText, onValueChange = { durationText = it.filter(Char::isDigit).take(4) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        suffix = { Text("мин", color = Muted) }, shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White,
+                            focusedBorderColor = Accent, unfocusedBorderColor = White.copy(alpha = 0.18f)))
+                }
                 ChoiceGroup("Интенсивность", listOf("Лёгкая", "Умеренная", "Высокая"), intensity) { intensity = it }
-                ChoiceGroup("Когда выходишь?", listOf("Сейчас", "Через час", "Вечером"), startTime) {
-                    startTime = it
-                    if (weather != null) loadWeather()
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Время выхода · через " + timeOffset + " ч", color = Muted, fontSize = 12.sp)
+                    Slider(value = timeOffset.toFloat(), onValueChange = { timeOffset = it.toInt() },
+                        onValueChangeFinished = { if (weather != null) loadWeather() },
+                        valueRange = 0f..23f, steps = 22,
+                        colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent))
                 }
 
                 OutfitRecommendation(activity, intensity, weather)
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("План дня", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { showPlanner = !showPlanner }) { Text(if (showPlanner) "Скрыть" else "Открыть") }
+                        }
+                        if (showPlanner) {
+                            Text("Добавь выбранную активность на выбранное время.", color = Muted, fontSize = 12.sp)
+                            Button(onClick = { plannedActivities = plannedActivities + (activity + " · через " + timeOffset + " ч · " + durationText + " мин") }, modifier = Modifier.fillMaxWidth()) { Text("＋ Добавить занятие") }
+                            plannedActivities.forEachIndexed { index, item ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(item, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index } }) { Text("Убрать") }
+                                }
+                            }
+                        }
+                    }
+                }
                 Text("Прогноз от Open-Meteo. Если изменишь время выхода, обнови прогноз для выбранного часа.", color = Muted, fontSize = 10.sp)
             }
         }
