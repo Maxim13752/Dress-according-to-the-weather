@@ -213,6 +213,7 @@ internal fun DrawScope.drawWeatherIcon(icon: String) {
         }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DressWeatherApp() {
     val context = LocalContext.current
