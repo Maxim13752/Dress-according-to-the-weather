@@ -23,7 +23,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -37,6 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -48,25 +58,85 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Ink = Color(0xFF091321)
-private val White = Color(0xFFF4F7FC)
-private val Muted = Color(0xFFB3C1D2)
-private val Mint = Color(0xFF9CE8D5)
-private val Sun = Color(0xFFFFCF78)
-private val Glass = Color(0x26FFFFFF)
-private val GlassBorder = Color(0x38FFFFFF)
+private val Ink = Color(0xFF0B1020)
+private val White = Color(0xFFFFFFFF)
+private val Muted = Color(0xB8EBF0FF)
+private val Accent = Color(0xFFA8D8FF)
+private val Sun = Color(0xFFFFD27A)
+
+// Стекло: полупрозрачная заливка и блик по краю, ярче сверху слева
+private fun Modifier.liquidGlass(shape: Shape, strength: Float = 1f): Modifier = this
+    .clip(shape)
+    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.13f * strength), Color.White.copy(alpha = 0.06f * strength))))
+    .border(
+        1.dp,
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.24f))),
+        shape
+    )
+
+private val LocalHaze = staticCompositionLocalOf<HazeState> { error("HazeState не задан") }
+
+// Настоящее размытие фона (Android 12+), на старых версиях — плотная полупрозрачная подложка
+private val FrostStyle = HazeStyle(
+    backgroundColor = Ink,
+    tints = listOf(HazeTint(Color.White.copy(alpha = 0.04f))),
+    blurRadius = 32.dp,
+    noiseFactor = 0.04f,
+    fallbackTint = HazeTint(Color(0xB31B2748))
+)
+
+@Composable
+private fun Modifier.frostedGlass(shape: Shape, strength: Float = 1f): Modifier =
+    clip(shape).hazeEffect(state = LocalHaze.current, style = FrostStyle).liquidGlass(shape, strength)
 
 @Composable
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(26.dp))
-            .background(Color(0xE817293B))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(22.dp))
-            .padding(16.dp),
+        modifier.fillMaxWidth().frostedGlass(RoundedCornerShape(32.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
 }
 
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+}
+
+@Composable
+private fun GlassButton(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Box(
+        Modifier.fillMaxWidth().height(52.dp).frostedGlass(CircleShape, 1.4f).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = if (enabled) White else Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// Мягкие цветовые пятна под стеклом (работают и на старых Android, в отличие от blur)
+private fun Modifier.sky(): Modifier = drawBehind {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF22406E), Color(0xFF17213F), Ink)))
+    fun glow(color: Color, x: Float, y: Float, r: Float) {
+        val center = Offset(size.width * x, size.height * y)
+        val radius = size.width * r
+        drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
+    }
+    glow(Color(0x995AB4F0), 0.95f, 0.08f, 0.85f)
+    glow(Color(0x668B6FE8), 0.0f, 0.42f, 0.90f)
+    glow(Color(0x55F09A78), 1.0f, 0.72f, 0.80f)
+    glow(Color(0x4442C4B4), 0.1f, 0.98f, 0.85f)
+    fun orb(from: Color, to: Color, x: Float, y: Float, r: Float) {
+        val center = Offset(size.width * x, size.height * y)
+        val radius = size.width * r
+        drawCircle(Brush.linearGradient(listOf(from, to), center - Offset(radius, radius), center + Offset(radius, radius)), radius, center)
+    }
+    orb(Color(0xFF8FD6FF), Color(0xFF4A6CF0), 0.90f, 0.17f, 0.20f)
+    orb(Color(0xFFB79BFF), Color(0xFF5B45C9), 0.04f, 0.47f, 0.27f)
+    orb(Color(0xFFFFC08A), Color(0xFFE96A7D), 0.96f, 0.70f, 0.24f)
+    orb(Color(0xFF7CE8D2), Color(0xFF2479A8), 0.14f, 0.91f, 0.19f)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DressWeatherApp() {
     val context = LocalContext.current
@@ -122,61 +192,52 @@ private fun DressWeatherApp() {
     val warmest = outing.maxByOrNull { it.feelsLike }
     val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Ink, surface = Color(0xFF18283A))) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1D4560), Color(0xFF10263B), Ink)))) {
-            Box(Modifier.align(Alignment.TopEnd).offset(x = 75.dp, y = 35.dp).size(190.dp).blur(65.dp).background(Color(0x5577C9E9), CircleShape))
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Ink, surface = Color(0xFF18223C))) {
+        val hazeState = remember { HazeState() }
+        CompositionLocalProvider(LocalHaze provides hazeState) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().hazeSource(hazeState).sky())
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+                Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("DRESS WEATHER", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("Одежда по погоде", color = White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-                Text("Погода меняется — твой комплект готов заранее.", color = Muted, fontSize = 13.sp)
-
-                GlassCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("ПОГОДА СЕЙЧАС", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                            Text(weather?.place ?: "Местоположение не определено", color = Muted, fontSize = 11.sp)
-                        }
-                        Text(weather?.icon ?: "🌤️", fontSize = 31.sp)
-                    }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Одежда по погоде", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(weather?.place ?: "Местоположение не определено", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Text(weather?.icon ?: "🌤️", fontSize = 48.sp, modifier = Modifier.padding(top = 16.dp))
                     if (weather == null) {
-                        Text(if (loading) "Загружаем прогноз…" else message, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 14.dp))
+                        Text(if (loading) "Загружаем прогноз…" else message, color = White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 16.dp))
                     } else {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
-                            Text("${weather!!.temperature.roundToInt()}°", color = White, fontSize = 58.sp, fontWeight = FontWeight.Light)
-                            Column(Modifier.padding(bottom = 8.dp)) {
-                                Text(weather!!.description, color = White, fontWeight = FontWeight.SemiBold)
-                                Text("Ощущается как ${weather!!.feelsLike.roundToInt()}°", color = Muted, fontSize = 12.sp)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${weather!!.temperature.roundToInt()}°", color = White, fontSize = 104.sp, fontWeight = FontWeight.Thin, letterSpacing = (-3).sp)
+                        Text(weather!!.description, color = White, fontSize = 18.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                        Text("Ощущается как ${weather!!.feelsLike.roundToInt()}°", color = Muted, fontSize = 14.sp)
+                        Row(Modifier.fillMaxWidth().padding(top = 20.dp).frostedGlass(CircleShape).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             Metric("Влажность", "${weather!!.humidity}%")
                             Metric("Ветер", "${weather!!.windKmh.roundToInt()} км/ч")
                             Metric("Осадки", "${weather!!.precipitationChance}%")
                         }
                     }
-                    Button(
+                    Spacer(Modifier.height(12.dp))
+                    GlassButton(
+                        text = if (loading) "Загрузка…" else "Обновить погоду",
+                        enabled = !loading,
                         onClick = {
                             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                             if (granted) loadWeather() else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                        },
-                        enabled = !loading, modifier = Modifier.fillMaxWidth().padding(top = 14.dp), shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)
-                    ) { Text(if (loading) "Загрузка…" else "⌖  Обновить погоду", fontWeight = FontWeight.Bold) }
+                        }
+                    )
                 }
 
                 GlassCard {
-                    Text("Профиль комфорта", color = White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    SectionTitle("Профиль комфорта")
                     Text("Возраст и привычная чувствительность к холоду уточняют рекомендации.", color = Muted, fontSize = 11.sp)
                     ChoiceGroup("Возраст", listOf("До 12", "13–17", "18–64", "65+"), ageGroup) { ageGroup = it }
                     ChoiceGroup("Как обычно переносишь холод?", listOf("Мёрзну", "Обычно", "Не мёрзну"), coldSensitivity) { coldSensitivity = it }
                 }
 
                 GlassCard {
-                    Text("Прогноз на 23 часа", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    SectionTitle("Прогноз на 23 часа")
                     Text("Передвигай солнце и выбирай конкретное время.", color = Muted, fontSize = 12.sp)
                     if (points.isNotEmpty() && selected != null) {
                         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +259,13 @@ private fun DressWeatherApp() {
                             value = safeIndex.toFloat(), onValueChange = { selectedIndex = it.roundToInt().coerceIn(0, points.lastIndex) },
                             valueRange = 0f..points.lastIndex.toFloat().coerceAtLeast(1f),
                             steps = (points.size - 2).coerceAtLeast(0),
-                            colors = SliderDefaults.colors(thumbColor = Sun, activeTrackColor = Sun, inactiveTrackColor = Color.White.copy(alpha = 0.16f))
+                            thumb = { Box(Modifier.size(width = 40.dp, height = 28.dp).liquidGlass(CircleShape, 3f), contentAlignment = Alignment.Center) { Box(Modifier.size(10.dp).background(Sun, CircleShape)) } },
+                            track = {
+                                val fraction = safeIndex / points.lastIndex.toFloat().coerceAtLeast(1f)
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))) {
+                                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Sun))
+                                }
+                            }
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("☀  ${selected.time.format(timeFormat)}", color = Sun, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -211,13 +278,14 @@ private fun DressWeatherApp() {
                 }
 
                 GlassCard {
-                    Text("Твои планы", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    SectionTitle("Твои планы")
                     ChoiceGroup("Активность", listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых"), activity) { activity = it }
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Продолжительность выхода", color = Muted, fontSize = 12.sp)
+                        val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedContainerColor = Color.White.copy(alpha = 0.12f), unfocusedContainerColor = Color.White.copy(alpha = 0.07f), focusedBorderColor = Color.White.copy(alpha = 0.55f), unfocusedBorderColor = Color.White.copy(alpha = 0.16f))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(value = durationHoursText, onValueChange = { durationHoursText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("ч", color = Muted) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Mint, unfocusedBorderColor = GlassBorder))
-                            OutlinedTextField(value = durationMinutesText, onValueChange = { durationMinutesText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("мин", color = Muted) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedBorderColor = Mint, unfocusedBorderColor = GlassBorder))
+                            OutlinedTextField(value = durationHoursText, onValueChange = { durationHoursText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("ч", color = Muted) }, shape = CircleShape, colors = fieldColors)
+                            OutlinedTextField(value = durationMinutesText, onValueChange = { durationMinutesText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("мин", color = Muted) }, shape = CircleShape, colors = fieldColors)
                         }
                     }
                     ChoiceGroup("Интенсивность", listOf("Лёгкая", "Умеренная", "Высокая"), intensity) { intensity = it }
@@ -232,12 +300,12 @@ private fun DressWeatherApp() {
                 OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity)
                 GlassCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("План дня", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { showPlanner = !showPlanner }) { Text(if (showPlanner) "Скрыть" else "Открыть", color = Mint) }
+                        SectionTitle("План дня")
+                        TextButton(onClick = { showPlanner = !showPlanner }) { Text(if (showPlanner) "Скрыть" else "Открыть", color = Accent) }
                     }
                     if (showPlanner) {
                         Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 12.sp)
-                        Button(onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink)) { Text("＋ Добавить занятие") }
+                        GlassButton(text = "Добавить занятие", onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" })
                         plannedActivities.forEachIndexed { index, item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(item, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -246,8 +314,9 @@ private fun DressWeatherApp() {
                         }
                     }
                 }
-                Text("Прогноз Open-Meteo · рекомендации ориентируются на выбранное время и весь период выхода.", color = Muted, fontSize = 10.sp)
+                Text("Прогноз Open-Meteo · рекомендации ориентируются на выбранное время и весь период выхода.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
+        }
         }
     }
 }
@@ -297,37 +366,42 @@ private fun temperatureColor(temp: Double): Color {
 
 @Composable
 private fun Metric(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Muted, fontSize = 10.sp)
-        Text(value, color = White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(label, color = Muted, fontSize = 11.sp)
     }
 }
 
 @Composable
 private fun TemperatureInfo(modifier: Modifier, label: String, value: String, time: String, tint: Color) {
-    Column(modifier.clip(RoundedCornerShape(17.dp)).background(tint.copy(alpha = 0.10f)).border(1.dp, tint.copy(alpha = 0.24f), RoundedCornerShape(17.dp)).padding(11.dp)) {
-        Text(label, color = Muted, fontSize = 10.sp)
-        Text(value, color = tint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(time, color = White, fontSize = 11.sp)
+    Column(modifier) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Text(value, color = tint, fontSize = 34.sp, fontWeight = FontWeight.Light)
+        Text(time, color = White, fontSize = 12.sp)
     }
 }
 
+// Переключатель в стиле iOS: общая дорожка и стеклянный «ползунок» на выбранном
 @Composable
 private fun ChoiceGroup(title: String, values: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(title, color = Muted, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            values.forEach { value ->
-                val active = value == selected
-                Surface(
-                    onClick = { onSelect(value) }, modifier = Modifier.weight(1f).heightIn(min = 40.dp),
-                    shape = RoundedCornerShape(13.dp),
-                    color = if (active) Mint.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.07f),
-                    border = if (active) null else androidx.compose.foundation.BorderStroke(1.dp, GlassBorder)
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp)) {
-                        Text(value, color = if (active) Ink else White, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Muted, fontSize = 13.sp)
+        val perRow = if (values.size > 4) 3 else values.size
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.18f)).padding(4.dp)) {
+            values.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { value ->
+                        val active = value == selected
+                        Box(
+                            Modifier.weight(1f).height(40.dp)
+                                .then(if (active) Modifier.liquidGlass(CircleShape, 2.2f) else Modifier.clip(CircleShape))
+                                .selectable(selected = active, role = Role.RadioButton) { onSelect(value) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(value, color = if (active) White else Muted, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                        }
                     }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -414,38 +488,26 @@ private fun OutfitRecommendation(activity: String, intensity: String, selected: 
     val accessories = if (hot) "Вода и головной убор от солнца" else hat + "; " + gloves + "; шарф при ветре"
     val middle = if (active && temp > -10) "Не перегревайся: можно выбрать более лёгкий средний слой" else top
     GlassCard {
-        Text("КОМПЛЕКТ ПО ПОГОДЕ", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        Text("Для «" + activity + "»", color = White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        SectionTitle("Что надеть: " + activity.lowercase())
         Text("Расчётная температура с учётом профиля: " + temp.roundToInt() + "°", color = Muted, fontSize = 11.sp)
-        RecommendationLine("01", "Верхний слой одежды", middle)
-        RecommendationLine("02", "Куртка", jacket)
-        RecommendationLine("03", "Низ и обувь", lower + "; " + shoes)
-        RecommendationLine("04", "Голова и аксессуары", accessories)
+        RecommendationLine("Верхний слой одежды", middle)
+        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+        RecommendationLine("Куртка", jacket)
+        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+        RecommendationLine("Низ и обувь", lower + "; " + shoes)
+        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+        RecommendationLine("Голова и аксессуары", accessories)
         if (selected != null && coldest != null && warmest != null) {
             Text("За выход: " + coldest.feelsLike.roundToInt() + "° в " + coldest.time.format(DateTimeFormatter.ofPattern("HH:mm")) + " — " + warmest.feelsLike.roundToInt() + "° в " + warmest.time.format(DateTimeFormatter.ofPattern("HH:mm")) + ".", color = Muted, fontSize = 11.sp)
-            if (warmest.feelsLike - coldest.feelsLike >= 7) Text("Температура заметно изменится: предусмотрена возможность снять или добавить слой.", color = Mint, fontSize = 11.sp)
+            if (warmest.feelsLike - coldest.feelsLike >= 7) Text("Температура заметно изменится: предусмотрена возможность снять или добавить слой.", color = Accent, fontSize = 11.sp)
         }
     }
 }
 
 @Composable
-private fun ClothingTile(modifier: Modifier, label: String, item: String, emoji: String) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.07f)).border(1.dp, GlassBorder, RoundedCornerShape(16.dp)).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(emoji, fontSize = 30.sp)
-        Text(label, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Text(item, color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp)
-    }
-}
-
-@Composable
-private fun RecommendationLine(number: String, title: String, detail: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(28.dp).background(Mint.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-            Text(number, color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Column {
-            Text(title, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = Muted, fontSize = 11.sp)
-        }
+private fun RecommendationLine(title: String, detail: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = Muted, fontSize = 12.sp)
+        Text(detail, color = White, fontSize = 16.sp, lineHeight = 21.sp)
     }
 }
