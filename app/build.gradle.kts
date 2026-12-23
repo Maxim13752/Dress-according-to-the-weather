@@ -43,5 +43,6 @@ dependencies {
 
     implementation("dev.chrisbanes.haze:haze:1.5.2")
 
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
