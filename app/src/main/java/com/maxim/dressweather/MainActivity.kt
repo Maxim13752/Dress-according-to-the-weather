@@ -42,6 +42,7 @@ private val Panel = Color(0xFF20364C)
 private val Accent = Color(0xFF9CE4D2)
 private val Muted = Color(0xFFA8B6C8)
 private val White = Color(0xFFF5F8FC)
+private val Sun = Color(0xFFFFC96B)
 
 @Composable
 private fun DressWeatherApp() {
