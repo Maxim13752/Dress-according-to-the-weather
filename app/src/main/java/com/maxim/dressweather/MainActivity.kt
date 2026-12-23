@@ -267,17 +267,17 @@ private fun OutfitPreview(isSport: Boolean, cycling: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("ТВОЙ КОМПЛЕКТ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutfitItem("Верх", if (cycling) "Куртка" else if (isSport) "Лонгслив" else "Свитшот", 0)
-            OutfitItem("Низ", if (isSport) "Спорт. брюки" else "Брюки", 1)
-            OutfitItem("Обувь", if (cycling) "Кроссовки" else "Закрытая", 2)
+            OutfitItem(Modifier.weight(1f), "Верх", if (cycling) "Куртка" else if (isSport) "Лонгслив" else "Свитшот", 0)
+            OutfitItem(Modifier.weight(1f), "Низ", if (isSport) "Спорт. брюки" else "Брюки", 1)
+            OutfitItem(Modifier.weight(1f), "Обувь", if (cycling) "Кроссовки" else "Закрытая", 2)
         }
     }
 }
 
 @Composable
-private fun OutfitItem(label: String, name: String, type: Int) {
+private fun OutfitItem(modifier: Modifier, label: String, name: String, type: Int) {
     Column(
-        modifier = Modifier.weight(1f).background(Color(0xFF22364A), RoundedCornerShape(17.dp)).padding(8.dp),
+        modifier = modifier.background(Color(0xFF22364A), RoundedCornerShape(17.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
