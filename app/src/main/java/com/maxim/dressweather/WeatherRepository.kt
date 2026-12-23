@@ -74,7 +74,7 @@ object WeatherRepository {
                 val time = LocalDateTime.parse(times.getString(i), formatter)
                 if (time.isAfter(currentTime)) {
                     points.add(HourForecast(time, temperatures.getDouble(i), apparent.getDouble(i), humidity.getInt(i), wind.getDouble(i), rain.getInt(i), codes.getInt(i)))
-                    if (points.size == 24) break
+                    if (points.size == 25) break
                 }
             }
             val place = String.format(java.util.Locale.US, "%.2f°, %.2f°", location.latitude, location.longitude)
