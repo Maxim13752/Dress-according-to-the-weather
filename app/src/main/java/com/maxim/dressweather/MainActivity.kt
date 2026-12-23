@@ -80,7 +80,7 @@ private fun DressWeatherApp() {
         val offset = timeOffset
         scope.launch {
             try {
-                weather = WeatherRepository.load(location, offset)
+                weather = WeatherRepository.load(location, offset, durationText.toIntOrNull()?.coerceIn(15, 1440) ?: 120)
             } catch (_: Exception) {
                 message = "Не удалось получить прогноз. Проверь подключение к интернету."
             } finally {
@@ -225,7 +225,7 @@ private fun ChoiceGroup(title: String, values: List<String>, selected: String, o
 
 @Composable
 private fun OutfitRecommendation(activity: String, intensity: String, weather: WeatherData?) {
-    val temp = weather?.feelsLike ?: 8.0
+    val temp = weather?.coldestFeelsLike ?: 8.0
     val cold = temp < 5
     val warm = temp >= 16
     val sport = activity == "Бег" || activity == "Велосипед"
@@ -248,7 +248,7 @@ private fun OutfitRecommendation(activity: String, intensity: String, weather: W
             RecommendationLine("04", "Низ и аксессуары", if (sport) "Спортивные брюки; перчатки при прохладе" else "Брюки; шарф при ветре")
             Text(
                 if (weather == null) "Загрузи прогноз, чтобы рекомендация учитывала реальную температуру, ветер и осадки."
-                else "Учтены ощущаемая температура ${temp.toInt()}°, ветер ${weather.windKmh.toInt()} км/ч и вероятность осадков ${weather.precipitationChance}%.",
+                else "За время выхода по ощущениям будет от ${weather.coldestFeelsLike.toInt()}° до ${weather.warmestFeelsLike.toInt()}°. Учтены ветер и осадки.",
                 color = Muted, fontSize = 12.sp
             )
         }
