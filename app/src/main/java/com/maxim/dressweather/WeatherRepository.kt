@@ -19,11 +19,13 @@ data class WeatherData(
     val precipitationChance: Int,
     val description: String,
     val icon: String,
-    val place: String
+    val place: String,
+    val coldestFeelsLike: Double,
+    val warmestFeelsLike: Double
 )
 
 object WeatherRepository {
-    suspend fun load(location: Location, startOffsetHours: Int): WeatherData = withContext(Dispatchers.IO) {
+    suspend fun load(location: Location, startOffsetHours: Int, durationMinutes: Int = 60): WeatherData = withContext(Dispatchers.IO) {
         val url = URL(
             "https://api.open-meteo.com/v1/forecast" +
                 "?latitude=${location.latitude}&longitude=${location.longitude}" +
@@ -55,6 +57,11 @@ object WeatherRepository {
                     selected = i
                 }
             }
+            val apparent = hourly.getJSONArray("apparent_temperature")
+            val end = (selected + maxOf(1, (durationMinutes + 59) / 60)).coerceAtMost(times.length() - 1)
+            var coldest = Double.MAX_VALUE
+            var warmest = -Double.MAX_VALUE
+            for (i in selected..end) { val value = apparent.getDouble(i); coldest = minOf(coldest, value); warmest = maxOf(warmest, value) }
             val code = hourly.getJSONArray("weather_code").getInt(selected)
             val place = String.format(java.util.Locale.US, "%.2f°, %.2f°", location.latitude, location.longitude)
             WeatherData(
@@ -65,7 +72,9 @@ object WeatherRepository {
                 precipitationChance = hourly.getJSONArray("precipitation_probability").getInt(selected),
                 description = weatherDescription(code),
                 icon = weatherIcon(code),
-                place = place
+                place = place,
+                coldestFeelsLike = coldest,
+                warmestFeelsLike = warmest
             )
         } finally {
             connection.disconnect()
