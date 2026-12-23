@@ -162,10 +162,15 @@ private fun DressWeatherApp() {
                 ChoiceGroup("Интенсивность", listOf("Лёгкая", "Умеренная", "Высокая"), intensity) { intensity = it }
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Время выхода · через " + timeOffset + " ч", color = Muted, fontSize = 12.sp)
-                    Slider(value = timeOffset.toFloat(), onValueChange = { timeOffset = it.toInt() },
-                        onValueChangeFinished = { if (weather != null) loadWeather() },
-                        valueRange = 0f..23f, steps = 22,
-                        colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent))
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val markerX = (maxWidth - 25.dp) * (timeOffset / 23f)
+                        Text("☀", modifier = Modifier.offset(x = markerX), color = Sun, fontSize = 21.sp)
+                        Spacer(Modifier.height(22.dp))
+                        Slider(value = timeOffset.toFloat(), onValueChange = { timeOffset = it.toInt() },
+                            onValueChangeFinished = { if (weather != null) loadWeather() },
+                            valueRange = 0f..23f, steps = 22,
+                            colors = SliderDefaults.colors(thumbColor = Sun, activeTrackColor = Sun))
+                    }
                 }
 
                 OutfitRecommendation(activity, intensity, weather)
