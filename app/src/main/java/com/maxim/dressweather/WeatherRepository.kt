@@ -44,7 +44,7 @@ object WeatherRepository {
             val hourly = json.getJSONObject("hourly")
             val times = hourly.getJSONArray("time")
             val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
-            val target = LocalDateTime.now().plusHours(startOffsetHours).withMinute(0).withSecond(0).withNano(0)
+            val target = LocalDateTime.now().plusHours(startOffsetHours.toLong()).withMinute(0).withSecond(0).withNano(0)
             var selected = 0
             var best = Long.MAX_VALUE
             for (i in 0 until times.length()) {
