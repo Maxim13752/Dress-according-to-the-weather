@@ -211,6 +211,7 @@ private fun GlassWeatherIcon(icon: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun DressWeatherApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
