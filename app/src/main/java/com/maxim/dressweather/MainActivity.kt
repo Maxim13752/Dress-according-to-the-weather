@@ -517,11 +517,11 @@ private fun DressWeatherApp() {
                             }
                         }
                     }
+                    var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
+                    RoundTripCard(points, ageGroup, coldSensitivity, bias)
                 }
 
-                var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
                 OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity, bias, noCoat, noHat)
-                RoundTripCard(points, ageGroup, coldSensitivity, bias)
                 GlassCard {
                     fun rate(step: Float) {
                         bias = (bias + step).coerceIn(-5f, 5f)
