@@ -1,6 +1,8 @@
 package com.maxim.dressweather
 
 import android.Manifest
+import android.location.Location
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -213,7 +215,6 @@ internal fun DrawScope.drawWeatherIcon(icon: String) {
         }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DressWeatherApp() {
     val context = LocalContext.current
@@ -228,11 +229,41 @@ private fun DressWeatherApp() {
     var menuOpen by remember { mutableStateOf(false) }
     var openSheet by remember { mutableStateOf<String?>(null) }
     var plannedActivities by remember { mutableStateOf(listOf<String>()) }
-    var weather by remember { mutableStateOf<WeatherData?>(null) }
+    var weather by remember { mutableStateOf(ForecastCache.load(context)?.first) }
+    var savedAt by remember { mutableStateOf(ForecastCache.load(context)?.second) }
+    var cityQuery by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Разреши геолокацию, чтобы загрузить почасовой прогноз.") }
 
+    fun fetch(location: Location) {
+        loading = true
+        scope.launch {
+            try {
+                val data = WeatherRepository.load(location)
+                val fresh = data.copy(place = Places.name(context, location) ?: data.place)
+                weather = fresh
+                savedAt = null
+                selectedIndex = 0
+                context.widgetPrefs().edit().putString("lat", location.latitude.toString()).putString("lon", location.longitude.toString()).apply()
+                ForecastCache.save(context, fresh)
+                WeatherWidget.show(context, fresh)
+                message = ""
+            } catch (_: Exception) {
+                message = "Не удалось получить прогноз. Проверь подключение к интернету."
+                ForecastCache.load(context)?.let { weather = it.first; savedAt = it.second }
+            } finally { loading = false }
+        }
+    }
+
     fun loadWeather() {
+        val prefs = context.widgetPrefs()
+        if (prefs.getBoolean("manual", false)) {
+            fetch(Location("manual").apply {
+                latitude = prefs.getString("lat", "0")!!.toDouble()
+                longitude = prefs.getString("lon", "0")!!.toDouble()
+            })
+            return
+        }
         val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!allowed) { message = "Нужно разрешить доступ к местоположению."; return }
@@ -243,18 +274,7 @@ private fun DressWeatherApp() {
                 ?: manager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
         } catch (_: SecurityException) { null }
         if (location == null) { message = "Координаты пока недоступны. Включи геолокацию и попробуй снова."; return }
-        loading = true
-        scope.launch {
-            try {
-                weather = WeatherRepository.load(location)
-                selectedIndex = 0
-                context.widgetPrefs().edit().putString("lat", location.latitude.toString()).putString("lon", location.longitude.toString()).apply()
-                weather?.let { WeatherWidget.show(context, it) }
-                message = ""
-            } catch (_: Exception) {
-                message = "Не удалось получить прогноз. Проверь подключение к интернету."
-            } finally { loading = false }
-        }
+        fetch(location)
     }
 
     LaunchedEffect(ageGroup, coldSensitivity) {
@@ -292,7 +312,25 @@ private fun DressWeatherApp() {
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     SectionTitle(sheet)
-                    if (sheet == "Профиль комфорта") {
+                    if (sheet == "Город") {
+                        OutlinedTextField(value = cityQuery, onValueChange = { cityQuery = it }, singleLine = true, shape = CircleShape, placeholder = { Text("Название города") }, modifier = Modifier.fillMaxWidth())
+                        GlassButton(text = "Показать погоду", frosted = false, onClick = {
+                            scope.launch {
+                                val found = Places.find(context, cityQuery)
+                                if (found == null) message = "Город не найден" else {
+                                    context.widgetPrefs().edit().putBoolean("manual", true).apply()
+                                    openSheet = null
+                                    fetch(found)
+                                }
+                            }
+                        })
+                        if (message.isNotEmpty()) Text(message, color = Muted, fontSize = 13.sp)
+                        TextButton(onClick = {
+                            context.widgetPrefs().edit().putBoolean("manual", false).apply()
+                            openSheet = null
+                            loadWeather()
+                        }) { Text("Вернуться к моему местоположению", color = Accent) }
+                    } else if (sheet == "Профиль комфорта") {
                         Text("Возраст и привычная чувствительность к холоду уточняют рекомендации.", color = Muted, fontSize = 13.sp)
                         ChoiceGroup("Возраст", listOf("До 12", "13–17", "18–64", "65+"), ageGroup) { ageGroup = it }
                         ChoiceGroup("Как обычно переносишь холод?", listOf("Мёрзну", "Обычно", "Не мёрзну"), coldSensitivity) { coldSensitivity = it }
@@ -331,10 +369,10 @@ private fun DressWeatherApp() {
                             }
                             DropdownMenu(
                                 expanded = menuOpen, onDismissRequest = { menuOpen = false },
-                                shape = RoundedCornerShape(20.dp), containerColor = Color(0xF22C323C),
+                                shape = RoundedCornerShape(22.dp), containerColor = Color(0xEB2E3541),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                             ) {
-                                listOf("Профиль комфорта", "План дня").forEach { item ->
+                                listOf("Город", "Профиль комфорта", "План дня").forEach { item ->
                                     DropdownMenuItem(text = { Text(item, color = White) }, onClick = { menuOpen = false; openSheet = item })
                                 }
                             }
@@ -345,7 +383,15 @@ private fun DressWeatherApp() {
                     if (weather == null) {
                         Text(if (loading) "Загружаем прогноз…" else message, color = White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 16.dp))
                     } else {
-                        Text("${weather!!.temperature.roundToInt()}°", color = White, fontSize = 104.sp, fontWeight = FontWeight.Thin, letterSpacing = (-3).sp)
+                        Box {
+                            Text("${weather!!.temperature.roundToInt()}", color = White, fontSize = 104.sp, fontWeight = FontWeight.Light)
+                            Text("°", color = White, fontSize = 104.sp, fontWeight = FontWeight.Light, softWrap = false,
+                                modifier = Modifier.align(Alignment.TopEnd).layout { m, c ->
+                                    val t = m.measure(c.copy(minWidth = 0, maxWidth = 1000))
+                                    layout(0, t.height) { t.place(0, 0) }
+                                })
+                        }
+                        savedAt?.let { Text("Сохранённый прогноз от $it", color = Muted, fontSize = 12.sp) }
                         Text(weather!!.description, color = White, fontSize = 18.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                         Text("Ощущается как ${weather!!.feelsLike.roundToInt()}°", color = Muted, fontSize = 14.sp)
                         Row(Modifier.fillMaxWidth().padding(top = 20.dp).frostedGlass(CircleShape).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -409,6 +455,7 @@ private fun DressWeatherApp() {
 
                 GlassCard {
                     SectionTitle("Твои планы")
+                    if (selectedIndex > 0) TextButton(onClick = { selectedIndex = 0 }) { Text("Сбросить к текущему часу", color = Accent) }
                     ChoiceGroup("Активность", listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых"), activity) { activity = it }
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Продолжительность выхода", color = Muted, fontSize = 12.sp)
@@ -427,7 +474,22 @@ private fun DressWeatherApp() {
                     }
                 }
 
-                OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity)
+                var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
+                OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity, bias)
+                GlassCard {
+                    fun rate(step: Float) {
+                        bias = (bias + step).coerceIn(-5f, 5f)
+                        context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
+                        WeatherWidget.refreshNow(context)
+                    }
+                    Text("Как было в этом комплекте?", color = White, fontSize = 15.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { rate(1f) }) { Text("Замёрз", color = Accent) }
+                        TextButton(onClick = { rate(-1f) }) { Text("Вспотел", color = Sun) }
+                        TextButton(onClick = { rate(-bias) }) { Text("Сбросить", color = Muted) }
+                    }
+                    Text(if (bias == 0f) "Поправки пока нет" else "Поправка «теплее»: ${bias.roundToInt()}°", color = Muted, fontSize = 12.sp)
+                }
                 Text("Прогноз Open-Meteo · рекомендации ориентируются на выбранное время и весь период выхода.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -681,9 +743,9 @@ private class LiquidLens {
 }
 
 @Composable
-private fun OutfitRecommendation(activity: String, intensity: String, selected: HourForecast?, coldest: HourForecast?, warmest: HourForecast?, ageGroup: String, coldSensitivity: String) {
+private fun OutfitRecommendation(activity: String, intensity: String, selected: HourForecast?, coldest: HourForecast?, warmest: HourForecast?, ageGroup: String, coldSensitivity: String, bias: Float) {
     val rawTemp = coldest?.feelsLike ?: selected?.feelsLike ?: 12.0
-    val temp = adjustedTemp(rawTemp, ageGroup, coldSensitivity)
+    val temp = adjustedTemp(rawTemp, ageGroup, coldSensitivity) - bias
     val wind = coldest?.windKmh ?: selected?.windKmh ?: 0.0
     val rain = coldest?.precipitationChance ?: selected?.precipitationChance ?: 0
     val sport = activity == "Бег" || activity == "Велосипед"
