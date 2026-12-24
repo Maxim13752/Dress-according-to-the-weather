@@ -331,7 +331,7 @@ private fun DressWeatherApp() {
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SectionTitle(sheet)
+                    SectionTitle(if (sheet == "Мои планы") "Мои планы" else sheet)
                     if (sheet == "Город") {
                         OutlinedTextField(value = cityQuery, onValueChange = { cityQuery = it }, singleLine = true, shape = CircleShape, placeholder = { Text("Название города") }, modifier = Modifier.fillMaxWidth())
                         GlassButton(text = "Показать погоду", frosted = false, onClick = {
@@ -571,7 +571,7 @@ private fun DressWeatherApp() {
                                 shape = RoundedCornerShape(22.dp), containerColor = Color(0xEB2E3541),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                             ) {
-                                listOf("Город", "Профиль комфорта", "План дня").forEach { item ->
+                                listOf("Город", "Профиль комфорта", "Мои планы").forEach { item ->
                                     DropdownMenuItem(text = { Text(item, color = White) }, onClick = { menuOpen = false; openSheet = item })
                                 }
                             }
