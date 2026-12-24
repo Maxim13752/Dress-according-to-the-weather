@@ -91,9 +91,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private val Ink = Color(0xFF101317)
-private val White = Color(0xFFFFFFFF)
-private val Muted = Color(0xB8EBF0FF)
-private val Accent = Color(0xFFA8D8FF)
+internal val White = Color(0xFFFFFFFF)
+internal val Muted = Color(0xB8EBF0FF)
+internal val Accent = Color(0xFFA8D8FF)
 private val Sun = Color(0xFFFFD27A)
 
 // Стекло: полупрозрачная заливка и блик по краю, ярче сверху слева
@@ -122,7 +122,7 @@ private fun Modifier.frostedGlass(shape: Shape, strength: Float = 1f): Modifier 
     clip(shape).hazeEffect(state = LocalHaze.current, style = FrostStyle).liquidGlass(shape, strength)
 
 @Composable
-private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.fillMaxWidth().frostedGlass(RoundedCornerShape(32.dp)).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -131,7 +131,7 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable Column
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(text, color = White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
 }
 
@@ -215,7 +215,6 @@ internal fun DrawScope.drawWeatherIcon(icon: String) {
         }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DressWeatherApp() {
     val context = LocalContext.current
@@ -233,6 +232,14 @@ private fun DressWeatherApp() {
     var weather by remember { mutableStateOf(ForecastCache.load(context)?.first) }
     var savedAt by remember { mutableStateOf(ForecastCache.load(context)?.second) }
     var cityQuery by remember { mutableStateOf("") }
+    var favorites by remember { mutableStateOf(Favorites.load(context)) }
+    var noCoat by remember { mutableStateOf(context.widgetPrefs().getBoolean("noCoat", false)) }
+    var noHat by remember { mutableStateOf(context.widgetPrefs().getBoolean("noHat", false)) }
+    var morning by remember { mutableStateOf(context.widgetPrefs().getBoolean("morning", false)) }
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        morning = ok
+        MorningWorker.set(context, ok)
+    }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Разреши геолокацию, чтобы загрузить почасовой прогноз.") }
 
@@ -327,6 +334,24 @@ private fun DressWeatherApp() {
                         })
                         if (message.isNotEmpty()) Text(message, color = Muted, fontSize = 13.sp)
                         TextButton(onClick = {
+                            val p = context.widgetPrefs()
+                            val w = weather
+                            if (w != null && p.contains("lat")) {
+                                favorites = favorites.filter { it.name != w.place } + Favorite(w.place, p.getString("lat", "0")!!.toDouble(), p.getString("lon", "0")!!.toDouble())
+                                Favorites.save(context, favorites)
+                            }
+                        }) { Text("Добавить текущее место в избранное", color = Accent) }
+                        favorites.forEach { place ->
+                            Row(Modifier.fillMaxWidth()) {
+                                TextButton(modifier = Modifier.weight(1f), onClick = {
+                                    context.widgetPrefs().edit().putBoolean("manual", true).apply()
+                                    openSheet = null
+                                    fetch(place.location())
+                                }) { Text(place.name, color = White) }
+                                TextButton(onClick = { favorites = favorites - place; Favorites.save(context, favorites) }) { Text("Убрать", color = Muted) }
+                            }
+                        }
+                        TextButton(onClick = {
                             context.widgetPrefs().edit().putBoolean("manual", false).apply()
                             openSheet = null
                             loadWeather()
@@ -335,8 +360,24 @@ private fun DressWeatherApp() {
                         Text("Возраст и привычная чувствительность к холоду уточняют рекомендации.", color = Muted, fontSize = 13.sp)
                         ChoiceGroup("Возраст", listOf("До 12", "13–17", "18–64", "65+"), ageGroup) { ageGroup = it }
                         ChoiceGroup("Как обычно переносишь холод?", listOf("Мёрзну", "Обычно", "Не мёрзну"), coldSensitivity) { coldSensitivity = it }
+                        listOf("У меня нет пуховика", "Не ношу шапки", "Уведомление в 07:30").forEachIndexed { i, label ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, color = White, modifier = Modifier.weight(1f))
+                                Switch(checked = listOf(noCoat, noHat, morning)[i], onCheckedChange = { on ->
+                                    when (i) {
+                                        0 -> { noCoat = on; context.widgetPrefs().edit().putBoolean("noCoat", on).apply() }
+                                        1 -> { noHat = on; context.widgetPrefs().edit().putBoolean("noHat", on).apply() }
+                                        else -> if (on && Build.VERSION.SDK_INT >= 33) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            else { morning = on; MorningWorker.set(context, on) }
+                                    }
+                                })
+                            }
+                        }
                     } else {
                         Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 13.sp)
+                        listOf("Дорога на учёбу · 08:00 · 30 мин", "Обеденная прогулка · 13:00 · 45 мин", "Вечерняя пробежка · 19:00 · 1 ч").forEach { preset ->
+                            TextButton(onClick = { plannedActivities = plannedActivities + preset }) { Text("+ $preset", color = Accent) }
+                        }
                         GlassButton(text = "Добавить занятие", frosted = false, onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" })
                         plannedActivities.forEachIndexed { index, item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -469,14 +510,17 @@ private fun DressWeatherApp() {
                     ChoiceGroup("Интенсивность", listOf("Лёгкая", "Умеренная", "Высокая"), intensity) { intensity = it }
                     if (selected != null && coldest != null && warmest != null) {
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            if (coldest.feelsLike.roundToInt() == warmest.feelsLike.roundToInt()) TemperatureInfo(Modifier.weight(1f), "Весь период", "${coldest.feelsLike.roundToInt()}°", "без заметных перепадов", White) else {
                             TemperatureInfo(Modifier.weight(1f), "Самое холодное", "${coldest.feelsLike.roundToInt()}°", coldest.time.format(timeFormat), Color(0xFF8DC9F5))
                             TemperatureInfo(Modifier.weight(1f), "Самое тёплое", "${warmest.feelsLike.roundToInt()}°", warmest.time.format(timeFormat), Color(0xFFFFA18F))
+                            }
                         }
                     }
                 }
 
                 var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
-                OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity, bias)
+                OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity, bias, noCoat, noHat)
+                RoundTripCard(points, ageGroup, coldSensitivity, bias)
                 GlassCard {
                     fun rate(step: Float) {
                         bias = (bias + step).coerceIn(-5f, 5f)
@@ -744,7 +788,7 @@ private class LiquidLens {
 }
 
 @Composable
-private fun OutfitRecommendation(activity: String, intensity: String, selected: HourForecast?, coldest: HourForecast?, warmest: HourForecast?, ageGroup: String, coldSensitivity: String, bias: Float) {
+private fun OutfitRecommendation(activity: String, intensity: String, selected: HourForecast?, coldest: HourForecast?, warmest: HourForecast?, ageGroup: String, coldSensitivity: String, bias: Float, noCoat: Boolean, noHat: Boolean) {
     val rawTemp = coldest?.feelsLike ?: selected?.feelsLike ?: 12.0
     val temp = adjustedTemp(rawTemp, ageGroup, coldSensitivity) - bias
     val wind = coldest?.windKmh ?: selected?.windKmh ?: 0.0
@@ -825,11 +869,11 @@ private fun OutfitRecommendation(activity: String, intensity: String, selected: 
         Text("Расчётная температура с учётом профиля: " + temp.roundToInt() + "°", color = Muted, fontSize = 11.sp)
         RecommendationLine("Верхний слой одежды", middle)
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-        RecommendationLine("Куртка", jacket)
+        RecommendationLine("Куртка", if (noCoat && "имн" in jacket) "Самая тёплая из твоих курток и дополнительный слой под неё" else jacket)
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
         RecommendationLine("Низ и обувь", lower + "; " + shoes)
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-        RecommendationLine("Голова и аксессуары", accessories)
+        RecommendationLine("Голова и аксессуары", if (noHat && hat != "Шапка обычно не нужна") accessories.replace(hat, "Капюшон вместо шапки") else accessories)
         if (selected != null && coldest != null && warmest != null) {
             Text("За выход: " + coldest.feelsLike.roundToInt() + "° в " + coldest.time.format(DateTimeFormatter.ofPattern("HH:mm")) + " — " + warmest.feelsLike.roundToInt() + "° в " + warmest.time.format(DateTimeFormatter.ofPattern("HH:mm")) + ".", color = Muted, fontSize = 11.sp)
             if (warmest.feelsLike - coldest.feelsLike >= 7) Text("Температура заметно изменится: предусмотрена возможность снять или добавить слой.", color = Accent, fontSize = 11.sp)
