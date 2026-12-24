@@ -139,7 +139,7 @@ internal fun SectionTitle(text: String) {
 @Composable
 private fun GlassButton(text: String, onClick: () -> Unit, enabled: Boolean = true, frosted: Boolean = true) {
     Box(
-        Modifier.fillMaxWidth().height(52.dp).then(if (frosted) Modifier.frostedGlass(CircleShape, 1.4f) else Modifier.liquidGlass(CircleShape, 1.4f)).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().height(52.dp).jelly(enabled, onClick).then(if (frosted) Modifier.frostedGlass(CircleShape, 1.4f) else Modifier.liquidGlass(CircleShape, 1.4f)).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = if (enabled) White else Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -336,7 +336,7 @@ private fun DressWeatherApp() {
                             }
                         })
                         if (message.isNotEmpty()) Text(message, color = Muted, fontSize = 13.sp)
-                        TextButton(onClick = {
+                        JellyTextButton(onClick = {
                             val p = context.widgetPrefs()
                             val w = weather
                             if (w != null && p.contains("lat")) {
@@ -346,15 +346,15 @@ private fun DressWeatherApp() {
                         }) { Text("Добавить текущее место в избранное", color = Accent) }
                         favorites.forEach { place ->
                             Row(Modifier.fillMaxWidth()) {
-                                TextButton(modifier = Modifier.weight(1f), onClick = {
+                                JellyTextButton(modifier = Modifier.weight(1f), onClick = {
                                     context.widgetPrefs().edit().putBoolean("manual", true).apply()
                                     openSheet = null
                                     fetch(place.location())
                                 }) { Text(place.name, color = White) }
-                                TextButton(onClick = { favorites = favorites - place; Favorites.save(context, favorites) }) { Text("Убрать", color = Muted) }
+                                JellyTextButton(onClick = { favorites = favorites - place; Favorites.save(context, favorites) }) { Text("Убрать", color = Muted) }
                             }
                         }
-                        TextButton(onClick = {
+                        JellyTextButton(onClick = {
                             context.widgetPrefs().edit().putBoolean("manual", false).apply()
                             openSheet = null
                             loadWeather()
@@ -398,13 +398,13 @@ private fun DressWeatherApp() {
                     } else {
                         Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 13.sp)
                         listOf("Дорога на учёбу · 08:00 · 30 мин", "Обеденная прогулка · 13:00 · 45 мин", "Вечерняя пробежка · 19:00 · 1 ч").forEach { preset ->
-                            TextButton(onClick = { plannedActivities = plannedActivities + preset }) { Text("+ $preset", color = Accent) }
+                            JellyTextButton(onClick = { plannedActivities = plannedActivities + preset }) { Text("+ $preset", color = Accent) }
                         }
                         GlassButton(text = "Добавить занятие", frosted = false, onClick = { plannedActivities = plannedActivities + "${activity} · ${selected?.time?.format(timeFormat) ?: "время не выбрано"} · ${durationLabel}" })
                         plannedActivities.forEachIndexed { index, item ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(item, color = White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index } }) { Text("Убрать", color = Muted) }
+                                JellyTextButton(onClick = { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index } }) { Text("Убрать", color = Muted) }
                             }
                         }
                     }
@@ -422,7 +422,7 @@ private fun DressWeatherApp() {
                         Text("Одежда по погоде", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Center))
                         Box(Modifier.align(Alignment.CenterEnd)) {
                             Box(
-                                Modifier.size(44.dp).frostedGlass(CircleShape, 1.4f)
+                                Modifier.size(44.dp).jelly { menuOpen = true }.frostedGlass(CircleShape, 1.4f)
                                     .clickable(onClickLabel = "Открыть меню", role = Role.Button) { menuOpen = true }
                                     .semantics { contentDescription = "Меню" },
                                 contentAlignment = Alignment.Center
@@ -519,7 +519,7 @@ private fun DressWeatherApp() {
 
                 GlassCard {
                     SectionTitle("Твои планы")
-                    if (selectedIndex > 0) TextButton(onClick = { selectedIndex = 0 }) { Text("Сбросить к текущему часу", color = Accent) }
+                    if (selectedIndex > 0) JellyTextButton(onClick = { selectedIndex = 0 }) { Text("Сбросить к текущему часу", color = Accent) }
                     ChoiceGroup("Активность", listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых"), activity) { activity = it }
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("Продолжительность выхода", color = Muted, fontSize = 12.sp)
