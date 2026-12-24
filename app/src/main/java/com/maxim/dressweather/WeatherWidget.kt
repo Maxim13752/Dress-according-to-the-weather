@@ -56,7 +56,7 @@ class WeatherWidget : AppWidgetProvider() {
                 coldest?.feelsLike ?: data.feelsLike,
                 prefs.getString("age", "Не выбрано")!!,
                 prefs.getString("cold", "Обычно")!!
-            )
+            ) - prefs.getFloat("bias_Прогулка", 0f)
             prefs.edit()
                 .putString("temp", "${data.temperature.roundToInt()}°")
                 .putString("icon", data.icon)
