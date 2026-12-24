@@ -27,7 +27,7 @@ internal fun RoundTripCard(points: List<HourForecast>, age: String, cold: String
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(top = 8.dp),
+            Modifier.fillMaxWidth().jelly { expanded = !expanded }.clickable { expanded = !expanded }.padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -49,8 +49,8 @@ internal fun RoundTripCard(points: List<HourForecast>, age: String, cold: String
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("$label в ${hour.time.format(hm)}", color = White, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { move(-1) }) { Text("−", color = Accent, fontSize = 22.sp) }
-                    TextButton(onClick = { move(1) }) { Text("+", color = Accent, fontSize = 22.sp) }
+                    JellyTextButton(onClick = { move(-1) }) { Text("−", color = Accent, fontSize = 22.sp) }
+                    JellyTextButton(onClick = { move(1) }) { Text("+", color = Accent, fontSize = 22.sp) }
                 }
                 Text(WeatherWidget.shortOutfit(temp(hour)), color = Muted, fontSize = 14.sp)
             }
