@@ -17,43 +17,60 @@ private val hm = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 internal fun RoundTripCard(points: List<HourForecast>, age: String, cold: String, bias: Float) {
     if (points.isEmpty()) return
+    var expanded by remember { mutableStateOf(false) }
     var there by remember { mutableIntStateOf(0) }
     var back by remember { mutableIntStateOf(9) }
     val a = points[there.coerceIn(0, points.lastIndex)]
     val b = points[back.coerceIn(0, points.lastIndex)]
     fun temp(h: HourForecast) = adjustedTemp(h.feelsLike, age, cold) - bias
 
-    GlassCard {
-        SectionTitle("Туда и обратно")
-        listOf(Triple("Выход", a, true), Triple("Обратно", b, false)).forEach { (label, hour, first) ->
-            fun move(step: Int) {
-                if (first) there = (there + step).coerceIn(0, points.lastIndex)
-                else back = (back + step).coerceIn(0, points.lastIndex)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Туда и обратно", color = White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text(
+                    if (expanded) "Настроить время обоих выходов" else "Время выхода и возвращения",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("$label в ${hour.time.format(hm)}", color = White, modifier = Modifier.weight(1f))
-                TextButton(onClick = { move(-1) }) { Text("−", color = Accent, fontSize = 22.sp) }
-                TextButton(onClick = { move(1) }) { Text("+", color = Accent, fontSize = 22.sp) }
+            Text(if (expanded) "Свернуть  ▴" else "Подробнее  ▾", color = Accent, fontSize = 12.sp)
+        }
+        if (expanded) {
+            HorizontalDivider(color = White.copy(alpha = 0.12f))
+            listOf(Triple("Выход", a, true), Triple("Обратно", b, false)).forEach { (label, hour, first) ->
+                fun move(step: Int) {
+                    if (first) there = (there + step).coerceIn(0, points.lastIndex)
+                    else back = (back + step).coerceIn(0, points.lastIndex)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("$label в ${hour.time.format(hm)}", color = White, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { move(-1) }) { Text("−", color = Accent, fontSize = 22.sp) }
+                    TextButton(onClick = { move(1) }) { Text("+", color = Accent, fontSize = 22.sp) }
+                }
+                Text(WeatherWidget.shortOutfit(temp(hour)), color = Muted, fontSize = 14.sp)
             }
-            Text(WeatherWidget.shortOutfit(temp(hour)), color = Muted, fontSize = 14.sp)
-        }
-        val difference = temp(b) - temp(a)
-        val take = when {
-            difference <= -4 -> "Возьми с собой тёплый слой: обратно будет холоднее."
-            difference >= 4 -> "Надень слоями: обратно можно будет снять кофту."
-            else -> "Одного комплекта хватит на обе дороги."
-        }
-        Text(take, color = White, fontSize = 14.sp)
+            val difference = temp(b) - temp(a)
+            val take = when {
+                difference <= -4 -> "Возьми с собой тёплый слой: обратно будет холоднее."
+                difference >= 4 -> "Надень слоями: обратно можно будет снять кофту."
+                else -> "Одного комплекта хватит на обе дороги."
+            }
+            Text(take, color = White, fontSize = 14.sp)
 
-        val trip = listOf(a, b)
-        val tips = buildList {
-            val snow = trip.any { it.code in 71..77 || it.code in 85..86 }
-            val rain = trip.any { it.code in 51..67 || it.code in 80..82 || it.precipitationChance > 45 }
-            if (snow && trip.any { it.temperature in -2.0..2.0 }) add("Мокрый снег: непромокаемая обувь и капюшон.")
-            if (rain) add("Возможен дождь: зонт или капюшон, обувь с защитой от влаги.")
-            if (trip.any { it.windKmh >= 25 }) add("Сильный ветер: капюшон и куртка, которую не продувает.")
+            val trip = listOf(a, b)
+            val tips = buildList {
+                val snow = trip.any { it.code in 71..77 || it.code in 85..86 }
+                val rain = trip.any { it.code in 51..67 || it.code in 80..82 || it.precipitationChance > 45 }
+                if (snow && trip.any { it.temperature in -2.0..2.0 }) add("Мокрый снег: непромокаемая обувь и капюшон.")
+                if (rain) add("Возможен дождь: зонт или капюшон, обувь с защитой от влаги.")
+                if (trip.any { it.windKmh >= 25 }) add("Сильный ветер: капюшон и куртка, которую не продувает.")
+            }
+            tips.forEach { Text(it, color = Accent, fontSize = 13.sp) }
         }
-        tips.forEach { Text(it, color = Accent, fontSize = 13.sp) }
     }
 }
 
