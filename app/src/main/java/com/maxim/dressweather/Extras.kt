@@ -21,8 +21,10 @@ internal fun RoundTripCard(points: List<HourForecast>, age: String, cold: String
     var expanded by remember { mutableStateOf(false) }
     var there by remember { mutableIntStateOf(0) }
     var back by remember { mutableIntStateOf(9) }
-    val a = points[there.coerceIn(0, points.lastIndex)]
-    val b = points[back.coerceIn(0, points.lastIndex)]
+    val safeThere = there.coerceIn(0, points.lastIndex)
+    val safeBack = back.coerceAtLeast(safeThere).coerceIn(0, points.lastIndex)
+    val a = points[safeThere]
+    val b = points[safeBack]
     fun temp(h: HourForecast) = adjustedTemp(h.feelsLike, age, cold) - bias
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -44,8 +46,12 @@ internal fun RoundTripCard(points: List<HourForecast>, age: String, cold: String
             HorizontalDivider(color = White.copy(alpha = 0.12f))
             listOf(Triple("Выход", a, true), Triple("Обратно", b, false)).forEach { (label, hour, first) ->
                 fun move(step: Int) {
-                    if (first) there = (there + step).coerceIn(0, points.lastIndex)
-                    else back = (back + step).coerceIn(0, points.lastIndex)
+                    if (first) {
+                        there = (there + step).coerceIn(0, points.lastIndex)
+                        if (back < there) back = there
+                    } else {
+                        back = (back + step).coerceIn(there, points.lastIndex)
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("$label в ${hour.time.format(hm)}", color = White, modifier = Modifier.weight(1f))
@@ -54,6 +60,12 @@ internal fun RoundTripCard(points: List<HourForecast>, age: String, cold: String
                 }
                 Text(WeatherWidget.shortOutfit(temp(hour)), color = Muted, fontSize = 14.sp)
             }
+            Text(
+                "Итоговый комплект рассчитан по более холодному выходу: " +
+                    (if (temp(a) <= temp(b)) "отправление " + a.time.format(hm) else "возвращение " + b.time.format(hm)) + ".",
+                color = Accent,
+                fontSize = 12.sp
+            )
             val difference = temp(b) - temp(a)
             val take = when {
                 difference <= -4 -> "Возьми с собой тёплый слой: обратно будет холоднее."
