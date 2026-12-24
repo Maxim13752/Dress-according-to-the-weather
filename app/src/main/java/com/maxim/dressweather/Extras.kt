@@ -114,10 +114,14 @@ internal data class PlannedEvent(
     val start: LocalTime,
     val durationMinutes: Int
 ) {
-    val end: LocalTime get() = start.plusMinutes(durationMinutes.toLong())
+    val startDateTime get() = date.atTime(start)
+    val endDateTime get() = startDateTime.plusMinutes(durationMinutes.toLong())
     fun overlaps(other: PlannedEvent): Boolean =
-        date == other.date && start < other.end && other.start < end
-    fun display(): String = "$title · ${date.format(DateTimeFormatter.ofPattern("dd.MM"))} · ${start.format(hm)}–${end.format(hm)}"
+        startDateTime < other.endDateTime && other.startDateTime < endDateTime
+    fun display(): String {
+        val endLabel = endDateTime.format(DateTimeFormatter.ofPattern("dd.MM HH:mm"))
+        return "$title · ${date.format(DateTimeFormatter.ofPattern("dd.MM"))} ${start.format(hm)}–$endLabel"
+    }
 }
 
 internal object PlannedEventStore {
