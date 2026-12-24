@@ -235,6 +235,10 @@ private fun DressWeatherApp() {
     var openSheet by remember { mutableStateOf<String?>(null) }
     var plannedActivities by remember { mutableStateOf(PlannedEventStore.load(context)) }
     var planTomorrow by remember { mutableStateOf(false) }
+    var showAddPlanDialog by remember { mutableStateOf(false) }
+    var planTitle by remember { mutableStateOf("") }
+    var planStartText by remember { mutableStateOf("09:00") }
+    var planEndText by remember { mutableStateOf("10:00") }
     var planMessage by remember { mutableStateOf<String?>(null) }
     var feedbackStatus by remember { mutableStateOf<String?>(null) }
     var weather by remember { mutableStateOf(ForecastCache.load(context)?.first) }
@@ -405,62 +409,138 @@ private fun DressWeatherApp() {
                         feedbackStatus?.let { Text(it, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
                         Text(if (bias == 0f) "Поправки пока нет · ${activity.lowercase()}" else "Текущая поправка для «${activity.lowercase()}»: ${bias.roundToInt()}°", color = Muted, fontSize = 12.sp)
                     } else {
-                        Text("Добавляй занятия на сегодня или завтра. Пересекающиеся события приложение не сохранит.", color = Muted, fontSize = 13.sp)
+                        Text("Добавляй занятия с точным временем начала и окончания. Пересечения приложение предупредит заранее.", color = Muted, fontSize = 13.sp)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (planTomorrow) "Дата: завтра" else "Дата: сегодня", color = White, modifier = Modifier.weight(1f))
                             Switch(checked = planTomorrow, onCheckedChange = { planTomorrow = it; planMessage = null })
                         }
-                        Text("Начало берётся из выбранного часа прогноза (${selected?.time?.format(timeFormat) ?: "текущее время"}), длительность — из раздела «Твои планы».", color = Muted, fontSize = 12.sp)
-                        GlassButton(text = "Добавить занятие", frosted = false, onClick = {
-                            val start = selected?.time?.toLocalTime() ?: LocalTime.now().withMinute(0).withSecond(0).withNano(0)
-                            val date = LocalDate.now().plusDays(if (planTomorrow) 1 else 0)
-                            val event = PlannedEvent(activity, date, start, duration)
-                            val conflict = plannedActivities.firstOrNull { it.overlaps(event) }
-                            if (conflict != null) {
-                                planMessage = "Пересечение с занятием: " + conflict.display()
-                            } else {
-                                plannedActivities = (plannedActivities + event).sortedWith(compareBy<PlannedEvent> { it.date }.thenBy { it.start })
-                                PlannedEventStore.save(context, plannedActivities)
-                                planMessage = "Занятие добавлено"
-                            }
+                        GlassButton(text = "＋  Добавить занятие", onClick = {
+                            planTitle = ""
+                            planStartText = "09:00"
+                            planEndText = "10:00"
+                            showAddPlanDialog = true
                         })
-                        planMessage?.let { Text(it, color = if (it.startsWith("Пересечение")) Color(0xFFFFC58A) else Accent, fontSize = 12.sp) }
+                        planMessage?.let { Text(it, color = if (it.startsWith("Пересечение") || it.startsWith("Не удалось")) Color(0xFFFFC58A) else Accent, fontSize = 12.sp) }
+                        if (plannedActivities.isEmpty()) {
+                            Text("Пока нет запланированных занятий. Добавь первое — приложение подберёт одежду по прогнозу.", color = Muted, fontSize = 13.sp)
+                        }
                         plannedActivities.forEachIndexed { index, item ->
-                            val covered = points.any { !it.time.isBefore(item.startDateTime) } &&
-                                points.any { !it.time.isBefore(item.endDateTime) }
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(item.display(), color = White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    JellyTextButton(onClick = {
-                                        plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index }
-                                        PlannedEventStore.save(context, plannedActivities)
-                                    }) { Text("Убрать", color = Muted) }
+                            val forecastHours = points.filter {
+                                !it.time.isBefore(item.startDateTime.withMinute(0).withSecond(0).withNano(0)) &&
+                                    it.time.isBefore(item.endDateTime.plusHours(1))
+                            }
+                            val covered = points.isNotEmpty() &&
+                                !points.first().time.isAfter(item.startDateTime) &&
+                                !points.last().time.isBefore(item.endDateTime)
+                            val coldestHour = forecastHours.minByOrNull { it.feelsLike }
+                            val outfit = coldestHour?.let {
+                                WeatherWidget.shortOutfit(adjustedTemp(it.feelsLike, ageGroup, coldSensitivity) - bias)
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().frostedGlass(RoundedCornerShape(24.dp), 1.1f).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(item.title, color = White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "${item.date.format(DateTimeFormatter.ofPattern("dd.MM"))} · ${item.start.format(timeFormat)}–${item.endDateTime.format(timeFormat)}" +
+                                                (if (item.endDateTime.toLocalDate() != item.date) " (+1 день)" else ""),
+                                            color = Muted, fontSize = 12.sp
+                                        )
+                                    }
+                                    Box(
+                                        Modifier.size(width = 76.dp, height = 38.dp)
+                                            .jelly { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index }; PlannedEventStore.save(context, plannedActivities); planMessage = "Занятие удалено" }
+                                            .frostedGlass(RoundedCornerShape(14.dp), 1.35f)
+                                            .clickable {
+                                                plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index }
+                                                PlannedEventStore.save(context, plannedActivities)
+                                                planMessage = "Занятие удалено"
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("Убрать", color = White, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
                                 }
-                                Text(if (covered) "Прогноз доступен для времени занятия" else "Нет полного прогноза на это время — комплект не рассчитывается", color = if (covered) Muted else Color(0xFFFFC58A), fontSize = 11.sp)
-                                if (item.date.isAfter(LocalDate.now())) {
-                                    JellyTextButton(onClick = {
-                                        val moved = item.copy(date = item.date.minusDays(1))
-                                        val others = plannedActivities.filterIndexed { i, _ -> i != index }
-                                        val conflict = others.firstOrNull { it.overlaps(moved) }
-                                        if (conflict == null) {
-                                            plannedActivities = (others + moved).sortedWith(compareBy<PlannedEvent> { it.date }.thenBy { it.start })
-                                            PlannedEventStore.save(context, plannedActivities)
-                                            planMessage = "Занятие перенесено на сегодня"
-                                        } else planMessage = "Перенос невозможен: пересечение с " + conflict.display()
-                                    }) { Text("Перенести на сегодня", color = Accent, fontSize = 11.sp) }
+                                HorizontalDivider(color = White.copy(alpha = 0.12f))
+                                if (covered && coldestHour != null && outfit != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${coldestHour.feelsLike.roundToInt()}°", color = White, fontSize = 27.sp, fontWeight = FontWeight.Light)
+                                        Text("  ·  прохладнейший час занятия", color = Muted, fontSize = 11.sp)
+                                    }
+                                    Text("Что надеть", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(outfit, color = White, fontSize = 14.sp)
+                                    val rain = forecastHours.any { it.code in 51..67 || it.code in 80..82 || it.precipitationChance >= 45 }
+                                    val wind = forecastHours.maxOfOrNull { it.windKmh } ?: 0.0
+                                    if (rain) Text("Возможны осадки — пригодится защита от дождя.", color = Muted, fontSize = 12.sp)
+                                    if (wind >= 25) Text("Ветер до ${wind.roundToInt()} км/ч — лучше выбрать непродуваемый верхний слой.", color = Muted, fontSize = 12.sp)
                                 } else {
-                                    JellyTextButton(onClick = {
-                                        val moved = item.copy(date = item.date.plusDays(1))
-                                        val others = plannedActivities.filterIndexed { i, _ -> i != index }
-                                        val conflict = others.firstOrNull { it.overlaps(moved) }
-                                        if (conflict == null) {
-                                            plannedActivities = (others + moved).sortedWith(compareBy<PlannedEvent> { it.date }.thenBy { it.start })
-                                            PlannedEventStore.save(context, plannedActivities)
-                                            planMessage = "Занятие перенесено на завтра"
-                                        } else planMessage = "Перенос невозможен: пересечение с " + conflict.display()
-                                    }) { Text("Перенести на завтра", color = Accent, fontSize = 11.sp) }
+                                    Text("Для этого времени пока нет полного прогноза. Одежду рассчитать не получится.", color = Color(0xFFFFC58A), fontSize = 12.sp)
                                 }
                             }
+                        }
+                        if (showAddPlanDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showAddPlanDialog = false },
+                                containerColor = Color(0xFF252B34),
+                                title = { Text("Новое занятие", color = White, fontWeight = FontWeight.SemiBold) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        OutlinedTextField(
+                                            value = planTitle,
+                                            onValueChange = { planTitle = it },
+                                            singleLine = true,
+                                            label = { Text("Что планируешь?") },
+                                            placeholder = { Text("Например, прогулка") },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(if (planTomorrow) "Завтра" else "Сегодня", color = White, modifier = Modifier.weight(1f))
+                                            Switch(checked = planTomorrow, onCheckedChange = { planTomorrow = it })
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            OutlinedTextField(
+                                                value = planStartText, onValueChange = { planStartText = it },
+                                                modifier = Modifier.weight(1f), singleLine = true,
+                                                label = { Text("С") }, placeholder = { Text("09:00") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                                            )
+                                            OutlinedTextField(
+                                                value = planEndText, onValueChange = { planEndText = it },
+                                                modifier = Modifier.weight(1f), singleLine = true,
+                                                label = { Text("До") }, placeholder = { Text("10:00") },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                                            )
+                                        }
+                                        Text("Формат времени: ЧЧ:ММ. Если окончание раньше начала, занятие считается переходящим на следующий день.", color = Muted, fontSize = 11.sp)
+                                    }
+                                },
+                                confirmButton = {
+                                    JellyTextButton(onClick = {
+                                        val startTime = runCatching { LocalTime.parse(planStartText.trim(), timeFormat) }.getOrNull()
+                                        val endTime = runCatching { LocalTime.parse(planEndText.trim(), timeFormat) }.getOrNull()
+                                        if (planTitle.isBlank() || startTime == null || endTime == null || startTime == endTime) {
+                                            planMessage = "Укажи название и корректное время в формате ЧЧ:ММ."
+                                        } else {
+                                            val date = LocalDate.now().plusDays(if (planTomorrow) 1 else 0)
+                                            val endDateTime = date.atTime(endTime).let { if (!it.isAfter(date.atTime(startTime))) it.plusDays(1) else it }
+                                            val minutes = java.time.Duration.between(date.atTime(startTime), endDateTime).toMinutes().toInt()
+                                            val event = PlannedEvent(planTitle.trim(), date, startTime, minutes)
+                                            val conflict = plannedActivities.firstOrNull { it.overlaps(event) }
+                                            if (conflict != null) {
+                                                planMessage = "Пересечение с занятием: " + conflict.display()
+                                            } else {
+                                                plannedActivities = (plannedActivities + event).sortedWith(compareBy<PlannedEvent> { it.date }.thenBy { it.start })
+                                                PlannedEventStore.save(context, plannedActivities)
+                                                planMessage = "Занятие добавлено"
+                                                showAddPlanDialog = false
+                                            }
+                                        }
+                                    }) { Text("Сохранить", color = Accent) }
+                                },
+                                dismissButton = {
+                                    JellyTextButton(onClick = { showAddPlanDialog = false }) { Text("Отмена", color = Muted) }
+                                }
+                            )
                         }
                     }
                 }
