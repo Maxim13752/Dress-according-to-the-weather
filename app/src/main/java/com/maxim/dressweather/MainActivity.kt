@@ -496,6 +496,7 @@ private fun DressWeatherApp() {
                     }
                 }
 
+                var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
                 GlassCard {
                     SectionTitle("Твои планы")
                     if (selectedIndex > 0) TextButton(onClick = { selectedIndex = 0 }) { Text("Сбросить к текущему часу", color = Accent) }
@@ -517,7 +518,6 @@ private fun DressWeatherApp() {
                             }
                         }
                     }
-                    var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
                     RoundTripCard(points, ageGroup, coldSensitivity, bias)
                 }
 
