@@ -458,7 +458,6 @@ private fun DressWeatherApp() {
                                     }
                                     Box(
                                         Modifier.size(width = 76.dp, height = 38.dp)
-                                            .jelly { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index }; PlannedEventStore.save(context, plannedActivities); planMessage = "Занятие удалено" }
                                             .frostedGlass(RoundedCornerShape(14.dp), 1.35f)
                                             .clickable {
                                                 PlannedEventReminders.cancel(context, item)
@@ -468,6 +467,9 @@ private fun DressWeatherApp() {
                                             },
                                         contentAlignment = Alignment.Center
                                     ) { Text("Убрать", color = White, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
+                                }
+                                if (item.notifyBefore) {
+                                    Text("🔔 Напоминание за 10 минут включено", color = Accent, fontSize = 11.sp)
                                 }
                                 HorizontalDivider(color = White.copy(alpha = 0.12f))
                                 if (covered && coldestHour != null && outfit != null) {
