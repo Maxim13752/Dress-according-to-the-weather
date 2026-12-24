@@ -33,6 +33,14 @@ object Places {
 
 // Последний прогноз на случай отсутствия сети
 object ForecastCache {
+    fun ageMinutes(context: Context): Long? {
+        val saved = runCatching {
+            JSONObject(context.widgetPrefs().getString("cache", null)!!).optLong("savedEpoch", 0L)
+        }.getOrNull() ?: return null
+        if (saved <= 0L) return null
+        return ((System.currentTimeMillis() - saved).coerceAtLeast(0L) / 60000L)
+    }
+
     fun save(context: Context, d: WeatherData) {
         val hours = JSONArray()
         d.hours.forEach {
@@ -43,6 +51,7 @@ object ForecastCache {
             .put("p", d.precipitationChance).put("d", d.description).put("i", d.icon).put("place", d.place)
             .put("hours", hours)
             .put("saved", LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM HH:mm")))
+            .put("savedEpoch", System.currentTimeMillis())
         context.widgetPrefs().edit().putString("cache", json.toString()).apply()
     }
 
