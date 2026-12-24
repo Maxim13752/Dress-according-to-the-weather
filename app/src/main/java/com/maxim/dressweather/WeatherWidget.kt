@@ -82,7 +82,7 @@ class WeatherWidget : AppWidgetProvider() {
             AppWidgetManager.getInstance(context).updateAppWidget(ids(context), views)
         }
 
-        private fun shortOutfit(temp: Double) = when {
+        fun shortOutfit(temp: Double) = when {
             temp >= 25 -> "Футболка и шорты"
             temp >= 20 -> "Футболка и лёгкие брюки"
             temp >= 15 -> "Лонгслив и лёгкая куртка"
