@@ -11,6 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
+import java.time.LocalTime
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val hm = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -100,5 +104,45 @@ object Favorites {
 
     fun save(context: Context, list: List<Favorite>) {
         context.widgetPrefs().edit().putStringSet("favorites", list.map { "${it.name}|${it.lat}|${it.lon}" }.toSet()).apply()
+    }
+}
+
+
+internal data class PlannedEvent(
+    val title: String,
+    val date: LocalDate,
+    val start: LocalTime,
+    val durationMinutes: Int
+) {
+    val end: LocalTime get() = start.plusMinutes(durationMinutes.toLong())
+    fun overlaps(other: PlannedEvent): Boolean =
+        date == other.date && start < other.end && other.start < end
+    fun display(): String = "$title · ${date.format(DateTimeFormatter.ofPattern("dd.MM"))} · ${start.format(hm)}–${end.format(hm)}"
+}
+
+internal object PlannedEventStore {
+    fun load(context: Context): List<PlannedEvent> = runCatching {
+        val array = JSONArray(context.widgetPrefs().getString("planned_events", "[]"))
+        (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            PlannedEvent(
+                item.getString("title"),
+                LocalDate.parse(item.getString("date")),
+                LocalTime.parse(item.getString("start")),
+                item.getInt("duration")
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    fun save(context: Context, events: List<PlannedEvent>) {
+        val array = JSONArray()
+        events.forEach { event ->
+            array.put(JSONObject()
+                .put("title", event.title)
+                .put("date", event.date.toString())
+                .put("start", event.start.toString())
+                .put("duration", event.durationMinutes))
+        }
+        context.widgetPrefs().edit().putString("planned_events", array.toString()).apply()
     }
 }
