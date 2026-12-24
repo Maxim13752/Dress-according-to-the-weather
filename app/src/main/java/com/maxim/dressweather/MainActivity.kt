@@ -86,6 +86,7 @@ import kotlin.math.roundToInt
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WeatherWidget.schedule(this)
         setContent { DressWeatherApp() }
     }
 }
