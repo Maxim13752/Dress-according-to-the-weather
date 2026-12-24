@@ -426,8 +426,8 @@ private fun DressWeatherApp() {
                         })
                         planMessage?.let { Text(it, color = if (it.startsWith("Пересечение")) Color(0xFFFFC58A) else Accent, fontSize = 12.sp) }
                         plannedActivities.forEachIndexed { index, item ->
-                            val covered = points.any { it.time.toLocalDate() == item.date && !it.time.toLocalTime().isBefore(item.start) } &&
-                                points.any { it.time.toLocalDate() == item.date && !it.time.toLocalTime().isBefore(item.end) }
+                            val covered = points.any { !it.time.isBefore(item.startDateTime) } &&
+                                points.any { !it.time.isBefore(item.endDateTime) }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.display(), color = White, fontSize = 13.sp, modifier = Modifier.weight(1f))
