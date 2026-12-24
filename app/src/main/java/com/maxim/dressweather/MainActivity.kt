@@ -232,6 +232,7 @@ private fun DressWeatherApp() {
     var menuOpen by remember { mutableStateOf(false) }
     var openSheet by remember { mutableStateOf<String?>(null) }
     var plannedActivities by remember { mutableStateOf(listOf<String>()) }
+    var feedbackStatus by remember { mutableStateOf<String?>(null) }
     var weather by remember { mutableStateOf(ForecastCache.load(context)?.first) }
     var savedAt by remember { mutableStateOf(ForecastCache.load(context)?.second) }
     var cityQuery by remember { mutableStateOf("") }
@@ -382,18 +383,22 @@ private fun DressWeatherApp() {
                         GlassButton(text = "Замёрз", onClick = {
                             bias = (bias + 1f).coerceIn(-5f, 5f)
                             context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
+                            feedbackStatus = if (bias >= 5f) "Поправка достигла максимума: +5°" else "Поправка для выбранной активности: " + (if (bias > 0) "+" else "") + bias.roundToInt() + "°"
                             WeatherWidget.refreshNow(context)
                         })
                         GlassButton(text = "Вспотел", onClick = {
                             bias = (bias - 1f).coerceIn(-5f, 5f)
                             context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
+                            feedbackStatus = if (bias <= -5f) "Поправка достигла минимума: −5°" else "Поправка для выбранной активности: " + (if (bias > 0) "+" else "") + bias.roundToInt() + "°"
                             WeatherWidget.refreshNow(context)
                         })
                         GlassButton(text = "Сбросить поправку", onClick = {
                             bias = 0f
+                            feedbackStatus = "Поправка сброшена"
                             context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
                             WeatherWidget.refreshNow(context)
                         })
+                        feedbackStatus?.let { Text(it, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
                         Text(if (bias == 0f) "Поправки пока нет · ${activity.lowercase()}" else "Текущая поправка для «${activity.lowercase()}»: ${bias.roundToInt()}°", color = Muted, fontSize = 12.sp)
                     } else {
                         Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 13.sp)
@@ -455,7 +460,19 @@ private fun DressWeatherApp() {
                                     layout(0, t.height) { t.place(0, 0) }
                                 })
                         }
-                        savedAt?.let { Text("Сохранённый прогноз от $it", color = Muted, fontSize = 12.sp) }
+                        if (savedAt != null) {
+                            val age = ForecastCache.ageMinutes(context)
+                            val freshness = when {
+                                age == null -> "Сохранённый прогноз · время обновления неизвестно"
+                                age < 60 -> "Сохранённый прогноз · обновлён " + age + " мин назад"
+                                age < 1440 -> "Данные могут устареть · " + (age / 60) + " ч назад"
+                                else -> "Устаревший прогноз · " + (age / 1440) + " дн. назад"
+                            }
+                            Text(freshness, color = if (age != null && age < 60) Accent else Muted, fontSize = 12.sp)
+                        }
+                        if (message.contains("Не удалось") && weather != null) {
+                            Text("Нет связи с Open-Meteo. Показываем последний сохранённый прогноз; погода могла измениться.", color = Color(0xFFFFC58A), fontSize = 12.sp, textAlign = TextAlign.Center)
+                        }
                         Text(weather!!.description, color = White, fontSize = 18.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                         Text("Ощущается как ${weather!!.feelsLike.roundToInt()}°", color = Muted, fontSize = 14.sp)
                         Row(Modifier.fillMaxWidth().padding(top = 20.dp).frostedGlass(CircleShape).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
