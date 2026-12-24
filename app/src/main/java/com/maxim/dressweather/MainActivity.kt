@@ -221,6 +221,7 @@ private fun DressWeatherApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var activity by remember { mutableStateOf("Прогулка") }
+    var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
     var intensity by remember { mutableStateOf("Умеренная") }
     var durationHoursText by remember { mutableStateOf("2") }
     var durationMinutesText by remember { mutableStateOf("0") }
@@ -374,6 +375,25 @@ private fun DressWeatherApp() {
                                 })
                             }
                         }
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                        Text("Обратная связь по рекомендациям", color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Отметь, насколько комфортным оказался подобранный комплект. Поправка сохранится для выбранной активности.", color = Muted, fontSize = 12.sp)
+                        GlassButton(text = "Замёрз", onClick = {
+                            bias = (bias + 1f).coerceIn(-5f, 5f)
+                            context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
+                            WeatherWidget.refreshNow(context)
+                        })
+                        GlassButton(text = "Вспотел", onClick = {
+                            bias = (bias - 1f).coerceIn(-5f, 5f)
+                            context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
+                            WeatherWidget.refreshNow(context)
+                        })
+                        GlassButton(text = "Сбросить поправку", onClick = {
+                            bias = 0f
+                            context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
+                            WeatherWidget.refreshNow(context)
+                        })
+                        Text(if (bias == 0f) "Поправки пока нет · ${activity.lowercase()}" else "Текущая поправка для «${activity.lowercase()}»: ${bias.roundToInt()}°", color = Muted, fontSize = 12.sp)
                     } else {
                         Text("Добавь занятие на выбранное время и с выбранной длительностью.", color = Muted, fontSize = 13.sp)
                         listOf("Дорога на учёбу · 08:00 · 30 мин", "Обеденная прогулка · 13:00 · 45 мин", "Вечерняя пробежка · 19:00 · 1 ч").forEach { preset ->
@@ -496,7 +516,6 @@ private fun DressWeatherApp() {
                     }
                 }
 
-                var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
                 GlassCard {
                     SectionTitle("Твои планы")
                     if (selectedIndex > 0) TextButton(onClick = { selectedIndex = 0 }) { Text("Сбросить к текущему часу", color = Accent) }
@@ -522,20 +541,6 @@ private fun DressWeatherApp() {
                 }
 
                 OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity, bias, noCoat, noHat)
-                GlassCard {
-                    fun rate(step: Float) {
-                        bias = (bias + step).coerceIn(-5f, 5f)
-                        context.widgetPrefs().edit().putFloat("bias_$activity", bias).apply()
-                        WeatherWidget.refreshNow(context)
-                    }
-                    Text("Как было в этом комплекте?", color = White, fontSize = 15.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { rate(1f) }) { Text("Замёрз", color = Accent) }
-                        TextButton(onClick = { rate(-1f) }) { Text("Вспотел", color = Sun) }
-                        TextButton(onClick = { rate(-bias) }) { Text("Сбросить", color = Muted) }
-                    }
-                    Text(if (bias == 0f) "Поправки пока нет" else "Поправка «теплее»: ${bias.roundToInt()}°", color = Muted, fontSize = 12.sp)
-                }
                 Text("Прогноз Open-Meteo · рекомендации ориентируются на выбранное время и весь период выхода.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
