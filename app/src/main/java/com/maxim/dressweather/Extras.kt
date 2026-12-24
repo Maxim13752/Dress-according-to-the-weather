@@ -3,6 +3,7 @@ package com.maxim.dressweather
 import android.content.Context
 import android.location.Location
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
