@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WeatherWidget.schedule(this)
+        PlannedEventReminders.scheduleAll(this)
         setContent { DressWeatherApp() }
     }
 }
@@ -239,6 +240,7 @@ private fun DressWeatherApp() {
     var planTitle by remember { mutableStateOf("") }
     var planStartText by remember { mutableStateOf("09:00") }
     var planEndText by remember { mutableStateOf("10:00") }
+    var planNotifyBefore by remember { mutableStateOf(false) }
     var planMessage by remember { mutableStateOf<String?>(null) }
     var feedbackStatus by remember { mutableStateOf<String?>(null) }
     var weather by remember { mutableStateOf(ForecastCache.load(context)?.first) }
@@ -251,6 +253,10 @@ private fun DressWeatherApp() {
     val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         morning = ok
         MorningWorker.set(context, ok)
+    }
+    val planNotifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        planNotifyBefore = ok
+        if (!ok) planMessage = "Разрешение на уведомления не выдано — напоминание не включено."
     }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Разреши геолокацию, чтобы загрузить почасовой прогноз.") }
@@ -418,6 +424,7 @@ private fun DressWeatherApp() {
                             planTitle = ""
                             planStartText = "09:00"
                             planEndText = "10:00"
+                            planNotifyBefore = false
                             showAddPlanDialog = true
                         })
                         planMessage?.let { Text(it, color = if (it.startsWith("Пересечение") || it.startsWith("Не удалось")) Color(0xFFFFC58A) else Accent, fontSize = 12.sp) }
@@ -454,6 +461,7 @@ private fun DressWeatherApp() {
                                             .jelly { plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index }; PlannedEventStore.save(context, plannedActivities); planMessage = "Занятие удалено" }
                                             .frostedGlass(RoundedCornerShape(14.dp), 1.35f)
                                             .clickable {
+                                                PlannedEventReminders.cancel(context, item)
                                                 plannedActivities = plannedActivities.filterIndexed { i, _ -> i != index }
                                                 PlannedEventStore.save(context, plannedActivities)
                                                 planMessage = "Занятие удалено"
@@ -512,6 +520,21 @@ private fun DressWeatherApp() {
                                             )
                                         }
                                         Text("Формат времени: ЧЧ:ММ. Если окончание раньше начала, занятие считается переходящим на следующий день.", color = Muted, fontSize = 11.sp)
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("Присылать уведомление о событии", color = White, fontSize = 13.sp)
+                                                Text("За 10 минут до начала · с советом по одежде", color = Muted, fontSize = 11.sp)
+                                            }
+                                            Switch(
+                                                checked = planNotifyBefore,
+                                                onCheckedChange = { enabled ->
+                                                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                                    ) planNotifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    else planNotifyBefore = enabled
+                                                }
+                                            )
+                                        }
                                     }
                                 },
                                 confirmButton = {
@@ -524,14 +547,15 @@ private fun DressWeatherApp() {
                                             val date = LocalDate.now().plusDays(if (planTomorrow) 1 else 0)
                                             val endDateTime = date.atTime(endTime).let { if (!it.isAfter(date.atTime(startTime))) it.plusDays(1) else it }
                                             val minutes = java.time.Duration.between(date.atTime(startTime), endDateTime).toMinutes().toInt()
-                                            val event = PlannedEvent(planTitle.trim(), date, startTime, minutes)
+                                            val event = PlannedEvent(planTitle.trim(), date, startTime, minutes, planNotifyBefore)
                                             val conflict = plannedActivities.firstOrNull { it.overlaps(event) }
                                             if (conflict != null) {
                                                 planMessage = "Пересечение с занятием: " + conflict.display()
                                             } else {
                                                 plannedActivities = (plannedActivities + event).sortedWith(compareBy<PlannedEvent> { it.date }.thenBy { it.start })
                                                 PlannedEventStore.save(context, plannedActivities)
-                                                planMessage = "Занятие добавлено"
+                                                PlannedEventReminders.schedule(context, event)
+                                                planMessage = if (event.notifyBefore) "Занятие добавлено — напоминание включено" else "Занятие добавлено"
                                                 showAddPlanDialog = false
                                             }
                                         }
