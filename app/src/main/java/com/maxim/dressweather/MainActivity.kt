@@ -984,92 +984,93 @@ private fun OutfitRecommendation(activity: String, intensity: String, selected: 
     val rain = coldest?.precipitationChance ?: selected?.precipitationChance ?: 0
     val sport = activity == "Бег" || activity == "Велосипед"
     val active = sport && intensity == "Высокая"
-    val hot = temp >= 30
-    val veryWarm = temp >= 25
-    val warm = temp >= 20
-    val mild = temp >= 15
-    val cool = temp >= 10
-    val chilly = temp >= 5
-    val nearZero = temp >= 0
-    val lightFreeze = temp >= -5
-    val moderateFreeze = temp >= -10
-    val coldFreeze = temp >= -15
-    val severeFreeze = temp >= -20
+    val longOrCold = coldest != null && warmest != null && coldest.time != warmest.time
 
+    // Температурные ступени намеренно узкие: около нуля и при небольшом морозе
+    // не предлагаем автоматически полноценную зимнюю экипировку.
     val top = when {
-        hot -> "Очень лёгкая дышащая футболка"
-        veryWarm -> "Лёгкая футболка"
-        warm -> "Футболка или тонкий лонгслив"
-        mild -> "Футболка или лонгслив"
-        cool -> "Лонгслив или тонкая кофта"
-        chilly -> "Свитшот или джемпер"
-        nearZero -> "Тёплый джемпер или флисовая кофта"
-        lightFreeze -> "Свитер или флис по ощущениям"
-        moderateFreeze -> "Тёплая кофта; свитер не обязателен под тёплой курткой"
-        coldFreeze -> "Тёплый средний слой по свойствам куртки"
-        severeFreeze -> "Утепляющий слой; при долгом выходе дополнительный слой"
-        else -> "Несколько тёплых слоёв; термобельё по ситуации"
+        temp >= 35 -> "Очень лёгкая дышащая одежда; избегай перегрева"
+        temp >= 30 -> "Лёгкая футболка из дышащей ткани"
+        temp >= 25 -> "Футболка или тонкий топ"
+        temp >= 20 -> "Футболка"
+        temp >= 15 -> "Футболка или лонгслив"
+        temp >= 10 -> "Лонгслив или тонкая кофта"
+        temp >= 5 -> "Свитшот или лёгкий джемпер"
+        temp >= 0 -> "Кофта или джемпер"
+        temp > -5 -> "Обычный свитер или худи"
+        temp > -10 -> "Худи или тёплый свитер"
+        temp > -15 -> "Тёплый средний слой; термобельё не обязательно"
+        temp > -20 -> "Плотный утепляющий слой под зимнюю куртку"
+        temp > -25 -> "Тёплый слой и дополнительное утепление"
+        temp > -30 -> "Несколько утепляющих слоёв, включая базовый"
+        else -> "Многослойная морозозащитная одежда; сократи время на улице"
     }
     val jacket = when {
-        hot -> "Без куртки; тень и защита от солнца"
-        veryWarm -> "Обычно без куртки"
-        warm -> if (wind > 25 || rain > 45) "Лёгкая ветро- и влагозащитная куртка" else "Без куртки или очень лёгкий верх"
-        mild -> if (wind > 25 || rain > 45) "Лёгкая куртка от ветра и дождя" else "Лёгкая куртка по ветру"
-        cool -> "Лёгкая весенняя куртка"
-        chilly -> "Весенняя куртка; при ветре утеплённая"
-        nearZero -> "Утеплённая демисезонная куртка"
-        lightFreeze -> "Тёплая демисезонная или облегчённая зимняя куртка"
-        moderateFreeze -> "Зимняя куртка или очень тёплая демисезонная"
-        coldFreeze -> "Хорошо утеплённая зимняя куртка"
-        severeFreeze -> "Тёплая зимняя куртка с защитой от ветра"
-        else -> "Одежда для сильного мороза; защита лица и открытых участков"
+        temp >= 25 -> if (wind >= 30 || rain >= 55) "Лёгкая ветро- или влагозащитная куртка по погоде" else "Без куртки"
+        temp >= 20 -> if (wind >= 30 || rain >= 55) "Тонкая ветровка или дождевик" else "Без куртки или лёгкая ветровка"
+        temp >= 15 -> "Лёгкая куртка или ветровка"
+        temp >= 10 -> "Лёгкая весенняя куртка"
+        temp >= 5 -> "Демисезонная куртка"
+        temp >= 0 -> "Плотная демисезонная куртка"
+        temp > -5 -> "Утеплённая демисезонная куртка"
+        temp > -10 -> if (wind >= 25) "Утеплённая демисезонная куртка с защитой от ветра" else "Хорошая демисезонная куртка"
+        temp > -15 -> "Тёплая зимняя куртка"
+        temp > -20 -> "Зимняя куртка с хорошим утеплением"
+        temp > -25 -> "Очень тёплая зимняя куртка, закрывающая от ветра"
+        temp > -30 -> "Экстремально тёплая зимняя одежда"
+        else -> "Специализированная морозозащитная одежда; по возможности не выходи надолго"
     }
     val hat = when {
-        temp <= -15 -> "Тёплая шапка, закрывающая уши"
-        temp <= -5 -> "Шапка, закрывающая уши"
-        temp <= 2 && wind >= 15 -> "Лёгкая тёплая шапка из-за ветра"
-        temp <= 7 && (wind >= 20 || (coldest != null && warmest != null && coldest.time != warmest.time)) -> "Лёгкая шапка по ветру и длительности"
+        temp <= -20 -> "Тёплая шапка, закрывающая уши"
+        temp <= -10 -> "Тёплая шапка"
+        temp <= -5 && wind >= 25 -> "Шапка или тёплый капюшон из-за ветра"
+        temp <= 0 && wind >= 35 -> "Лёгкая шапка или капюшон от сильного ветра"
+        temp <= -15 && longOrCold -> "Шапка, закрывающая уши"
         else -> "Шапка обычно не нужна"
     }
     val gloves = when {
-        temp <= -5 -> "Тёплые перчатки или варежки"
-        temp <= 3 && wind >= 15 -> "Перчатки по ветру"
+        temp <= -15 -> "Тёплые перчатки или варежки"
+        temp <= -8 -> "Перчатки"
+        temp <= 0 && wind >= 25 -> "Перчатки по ветру"
         else -> "Перчатки обычно не нужны"
     }
     val lower = when {
-        temp <= -20 -> "Утеплённые зимние брюки; при долгом выходе дополнительный слой"
-        temp <= -10 -> "Плотные тёплые брюки"
-        temp <= -5 -> "Плотные брюки"
+        temp <= -25 -> "Утеплённые зимние брюки; дополнительный слой"
+        temp <= -15 -> "Тёплые зимние брюки"
+        temp <= -10 -> "Плотные брюки; при долгом выходе дополнительный слой"
+        temp <= -5 -> "Плотные джинсы или брюки"
         temp <= 5 -> "Обычные плотные брюки"
         temp <= 15 -> "Джинсы или обычные брюки"
-        temp <= 24 -> "Лёгкие брюки или шорты по ситуации"
-        else -> "Лёгкие свободные шорты или брюки"
+        temp <= 24 -> "Лёгкие брюки"
+        else -> "Лёгкие брюки или шорты по комфорту"
     }
     val shoes = when {
-        temp <= -10 -> "Утеплённая зимняя обувь с нескользящей подошвой"
-        temp <= 0 -> "Закрытая обувь; при снеге утеплённая"
-        rain > 45 -> "Влагозащитная закрытая обувь"
+        temp <= -15 -> "Утеплённая зимняя обувь с нескользящей подошвой"
+        temp <= -5 -> "Закрытая обувь с тёплой подошвой"
+        rain >= 55 -> "Закрытая влагозащитная обувь"
+        temp <= 5 -> "Закрытая обувь по сезону"
         else -> "Лёгкая обувь по сезону"
     }
-    val accessories = if (hot) "Вода и головной убор от солнца" else hat + "; " + gloves + "; шарф при ветре"
-    val middle = if (active && temp > -10) "Не перегревайся: можно выбрать более лёгкий средний слой" else top
+    val accessories = if (temp >= 30) "Вода и защита от солнца" else hat + "; " + gloves + "; шарф при сильном ветре"
+    val middle = if (active && temp > -15) "Для высокой активности выбери слой легче, чтобы не перегреться" else top
+    val coldWarning = temp <= -25
     GlassCard {
         SectionTitle("Что надеть: " + activity.lowercase())
         Text("Расчётная температура с учётом профиля: " + temp.roundToInt() + "°", color = Muted, fontSize = 11.sp)
         RecommendationLine("Верхний слой одежды", middle)
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-        RecommendationLine("Куртка", if (noCoat && "имн" in jacket) "Самая тёплая из твоих курток и дополнительный слой под неё" else jacket)
+        RecommendationLine("Куртка", if (noCoat && jacket.contains("куртк", ignoreCase = true)) "Выбери самую тёплую имеющуюся верхнюю одежду и добавь слой под неё" else jacket)
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
         RecommendationLine("Низ и обувь", lower + "; " + shoes)
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
         RecommendationLine("Голова и аксессуары", if (noHat && hat != "Шапка обычно не нужна") accessories.replace(hat, "Капюшон вместо шапки") else accessories)
+        if (coldWarning) Text("При таком морозе особенно важно сократить время на улице и закрыть открытые участки кожи.", color = Accent, fontSize = 12.sp)
         if (selected != null && coldest != null && warmest != null) {
             Text("За выход: " + coldest.feelsLike.roundToInt() + "° в " + coldest.time.format(DateTimeFormatter.ofPattern("HH:mm")) + " — " + warmest.feelsLike.roundToInt() + "° в " + warmest.time.format(DateTimeFormatter.ofPattern("HH:mm")) + ".", color = Muted, fontSize = 11.sp)
             if (warmest.feelsLike - coldest.feelsLike >= 7) Text("Температура заметно изменится: предусмотрена возможность снять или добавить слой.", color = Accent, fontSize = 11.sp)
         }
     }
 }
-
 @Composable
 private fun RecommendationLine(title: String, detail: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
