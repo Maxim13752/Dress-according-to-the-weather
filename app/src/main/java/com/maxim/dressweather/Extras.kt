@@ -112,7 +112,8 @@ internal data class PlannedEvent(
     val title: String,
     val date: LocalDate,
     val start: LocalTime,
-    val durationMinutes: Int
+    val durationMinutes: Int,
+    val notifyBefore: Boolean = false
 ) {
     val startDateTime get() = date.atTime(start)
     val endDateTime get() = startDateTime.plusMinutes(durationMinutes.toLong())
@@ -133,7 +134,8 @@ internal object PlannedEventStore {
                 item.getString("title"),
                 LocalDate.parse(item.getString("date")),
                 LocalTime.parse(item.getString("start")),
-                item.getInt("duration")
+                item.getInt("duration"),
+                item.optBoolean("notifyBefore", false)
             )
         }
     }.getOrDefault(emptyList())
@@ -145,7 +147,8 @@ internal object PlannedEventStore {
                 .put("title", event.title)
                 .put("date", event.date.toString())
                 .put("start", event.start.toString())
-                .put("duration", event.durationMinutes))
+                .put("duration", event.durationMinutes)
+                .put("notifyBefore", event.notifyBefore))
         }
         context.widgetPrefs().edit().putString("planned_events", array.toString()).apply()
     }
