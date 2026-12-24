@@ -721,7 +721,6 @@ private fun DressWeatherApp() {
                             }
                         }
                     }
-                    RoundTripCard(points, ageGroup, coldSensitivity, bias)
                 }
 
                 OutfitRecommendation(activity, intensity, outingSelected, coldest, warmest, ageGroup, coldSensitivity, bias, noCoat, noHat)
