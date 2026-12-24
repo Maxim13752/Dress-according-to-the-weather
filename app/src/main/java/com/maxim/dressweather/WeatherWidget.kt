@@ -26,8 +26,7 @@ fun Context.widgetPrefs() = getSharedPreferences("widget", Context.MODE_PRIVATE)
 class WeatherWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         render(context)
-        val request = PeriodicWorkRequestBuilder<WidgetWorker>(30, TimeUnit.MINUTES).setConstraints(online).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        schedule(context)
     }
 
     override fun onDisabled(context: Context) {
@@ -37,6 +36,17 @@ class WeatherWidget : AppWidgetProvider() {
     companion object {
         private const val PERIODIC = "weather-widget"
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+        fun schedule(context: Context) {
+            val request = PeriodicWorkRequestBuilder<WidgetWorker>(30, TimeUnit.MINUTES)
+                .setConstraints(online)
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                PERIODIC,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
 
         private fun ids(context: Context) =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
@@ -106,7 +116,9 @@ class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             longitude = prefs.getString("lon", "0")!!.toDouble()
         }
         return try {
-            WeatherWidget.show(applicationContext, WeatherRepository.load(location))
+            val data = WeatherRepository.load(location)
+            ForecastCache.save(applicationContext, data)
+            WeatherWidget.show(applicationContext, data)
             Result.success()
         } catch (_: Exception) {
             Result.retry()
