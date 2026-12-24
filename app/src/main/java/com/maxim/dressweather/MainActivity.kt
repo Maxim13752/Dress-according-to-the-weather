@@ -227,8 +227,8 @@ private fun DressWeatherApp() {
     var activity by remember { mutableStateOf("Прогулка") }
     var bias by remember(activity) { mutableStateOf(context.widgetPrefs().getFloat("bias_$activity", 0f)) }
     var intensity by remember { mutableStateOf("Умеренная") }
-    var durationHoursText by remember { mutableStateOf("2") }
-    var durationMinutesText by remember { mutableStateOf("0") }
+    var outingStartText by remember { mutableStateOf("") }
+    var outingEndText by remember { mutableStateOf("") }
     var ageGroup by remember { mutableStateOf(context.widgetPrefs().getString("age", "Не выбрано")!!) }
     var coldSensitivity by remember { mutableStateOf(context.widgetPrefs().getString("cold", "Обычно")!!) }
     var selectedIndex by remember { mutableIntStateOf(0) }
@@ -315,13 +315,25 @@ private fun DressWeatherApp() {
     val points = weather?.hours.orEmpty()
     val safeIndex = selectedIndex.coerceIn(0, (points.size - 1).coerceAtLeast(0))
     val selected = points.getOrNull(safeIndex)
-    val duration = ((durationHoursText.toIntOrNull() ?: 0).coerceIn(0, 23) * 60 + (durationMinutesText.toIntOrNull() ?: 0).coerceIn(0, 59)).coerceIn(15, 1440)
-    val durationLabel = if (duration % 60 == 0) "${duration / 60} ч" else if (duration < 60) "$duration мин" else "${duration / 60} ч ${duration % 60} мин"
-    val endIndex = if (selected != null) (safeIndex + ((duration + 59) / 60)).coerceAtMost(points.lastIndex) else 0
-    val outing = if (selected != null) points.subList(safeIndex, endIndex + 1) else emptyList()
+    val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+    val automaticOuting = outingStartText.isBlank() && outingEndText.isBlank()
+    val outingStart = if (automaticOuting || outingStartText.isBlank()) points.firstOrNull()?.time
+        else runCatching { LocalTime.parse(outingStartText, timeFormat) }.getOrNull()?.let { time ->
+            points.firstOrNull()?.time?.toLocalDate()?.atTime(time)?.let { candidate ->
+                if (points.firstOrNull()?.time?.let { candidate.isBefore(it.minusMinutes(30)) } == true) candidate.plusDays(1) else candidate
+            }
+        }
+    val outingEnd = if (automaticOuting) outingStart?.plusHours(2)
+        else runCatching { LocalTime.parse(outingEndText, timeFormat) }.getOrNull()?.let { time ->
+            outingStart?.toLocalDate()?.atTime(time)?.let { candidate -> if (!candidate.isAfter(outingStart)) candidate.plusDays(1) else candidate }
+        } ?: outingStart?.plusHours(2)
+    val outing = if (outingStart != null && outingEnd != null && !outingEnd.isBefore(outingStart)) {
+        points.filter { !it.time.isBefore(outingStart) && !it.time.isAfter(outingEnd) }
+            .ifEmpty { listOfNotNull(points.minByOrNull { kotlin.math.abs(java.time.Duration.between(it.time, outingStart).toMinutes()) }) }
+    } else emptyList()
+    val outingSelected = outing.firstOrNull() ?: selected
     val coldest = outing.minByOrNull { it.feelsLike }
     val warmest = outing.maxByOrNull { it.feelsLike }
-    val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Ink, surface = Color(0xFF232830))) {
         val hazeState = remember { HazeState() }
@@ -691,17 +703,15 @@ private fun DressWeatherApp() {
                 }
 
                 GlassCard {
-                    SectionTitle("Твои планы")
-                    if (selectedIndex > 0) JellyTextButton(onClick = { selectedIndex = 0 }) { Text("Сбросить к текущему часу", color = Accent) }
+                    SectionTitle("Подбор одежды")
+                    Text("Укажи время выхода и возвращения — приложение подберёт одежду по погоде за весь период.", color = Muted, fontSize = 12.sp)
                     ChoiceGroup("Активность", listOf("Прогулка", "Бег", "Велосипед", "Учёба", "Отдых"), activity) { activity = it }
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Продолжительность выхода", color = Muted, fontSize = 12.sp)
-                        val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedContainerColor = Color.White.copy(alpha = 0.12f), unfocusedContainerColor = Color.White.copy(alpha = 0.07f), focusedBorderColor = Color.White.copy(alpha = 0.55f), unfocusedBorderColor = Color.White.copy(alpha = 0.16f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(value = durationHoursText, onValueChange = { durationHoursText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("ч", color = Muted) }, shape = CircleShape, colors = fieldColors)
-                            OutlinedTextField(value = durationMinutesText, onValueChange = { durationMinutesText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), suffix = { Text("мин", color = Muted) }, shape = CircleShape, colors = fieldColors)
-                        }
+                    val fieldColors = OutlinedTextFieldDefaults.colors(focusedTextColor = White, unfocusedTextColor = White, focusedContainerColor = Color.White.copy(alpha = 0.12f), unfocusedContainerColor = Color.White.copy(alpha = 0.07f), focusedBorderColor = Color.White.copy(alpha = 0.55f), unfocusedBorderColor = Color.White.copy(alpha = 0.16f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(value = outingStartText, onValueChange = { outingStartText = it.filter { ch -> ch.isDigit() || ch == ':' }.take(5) }, modifier = Modifier.weight(1f), singleLine = true, placeholder = { Text("Сейчас", color = Muted) }, label = { Text("Время выхода") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(18.dp), colors = fieldColors)
+                        OutlinedTextField(value = outingEndText, onValueChange = { outingEndText = it.filter { ch -> ch.isDigit() || ch == ':' }.take(5) }, modifier = Modifier.weight(1f), singleLine = true, placeholder = { Text("Через 2 часа", color = Muted) }, label = { Text("Возвращение") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(18.dp), colors = fieldColors)
                     }
+                    Text(if (automaticOuting) "Автоматически выбран ближайший период на 2 часа." else "Формат времени: ЧЧ:ММ. Можно указать период через полночь.", color = Muted, fontSize = 10.sp)
                     ChoiceGroup("Интенсивность", listOf("Лёгкая", "Умеренная", "Высокая"), intensity) { intensity = it }
                     if (selected != null && coldest != null && warmest != null) {
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -714,7 +724,7 @@ private fun DressWeatherApp() {
                     RoundTripCard(points, ageGroup, coldSensitivity, bias)
                 }
 
-                OutfitRecommendation(activity, intensity, selected, coldest, warmest, ageGroup, coldSensitivity, bias, noCoat, noHat)
+                OutfitRecommendation(activity, intensity, outingSelected, coldest, warmest, ageGroup, coldSensitivity, bias, noCoat, noHat)
                 Text("Прогноз Open-Meteo · рекомендации ориентируются на выбранное время и весь период выхода.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
